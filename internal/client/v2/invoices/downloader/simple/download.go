@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+
 	"ksef/core/downloader"
 	"ksef/core/ksef"
 	"ksef/internal/client/v2/invoices/downloader/metadata"
@@ -21,7 +22,6 @@ func (sd *SimpleDownloader) Download(
 		content bytes.Buffer,
 	) error,
 ) error {
-	sd.params = params
 	for _, subjectType := range params.SubjectTypes {
 		logger := logging.DownloadLogger.With("subjectType", subjectType)
 		logger.Debug("fetch invoices list", "start timestamp", params.StartDate)
@@ -42,6 +42,7 @@ func (sd *SimpleDownloader) Download(
 			metadataPage,
 			subjectType,
 			invoiceReady,
+			params,
 		); err != nil {
 			return err
 		}

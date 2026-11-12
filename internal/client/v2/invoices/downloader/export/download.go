@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	baseHTTP "net/http"
+
 	"ksef/core/certsdb"
 	"ksef/core/downloader"
 	"ksef/core/ksef"
 	"ksef/internal/encryption"
 	"ksef/internal/http"
-	baseHTTP "net/http"
 
 	downloadertypes "ksef/internal/client/v2/invoices/downloader/types"
 	ratelimits "ksef/internal/client/v2/rate-limits"

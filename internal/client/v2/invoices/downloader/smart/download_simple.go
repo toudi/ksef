@@ -3,8 +3,8 @@ package smart
 import (
 	"bytes"
 	"context"
+
 	"ksef/core/ksef"
-	"ksef/internal/client/v2/invoices/downloader/legacy"
 	"ksef/internal/client/v2/invoices/downloader/simple"
 	"ksef/internal/client/v2/types/invoices"
 )
@@ -21,9 +21,9 @@ func (sd *smartDownloader) downloadWithSimple(
 ) error {
 	if sd.simpleDownloader == nil {
 		sd.simpleDownloader = simple.NewDownloader(
+			sd.hashChecker,
 			sd.httpClient,
-			legacy.RegistryHashChecker{Registry: sd.registry},
 		)
 	}
-	return sd.simpleDownloader.DownloadInvoices(ctx, invoicesMetadata, subjectType, invoiceReady)
+	return sd.simpleDownloader.DownloadInvoices(ctx, invoicesMetadata, subjectType, invoiceReady, sd.params)
 }

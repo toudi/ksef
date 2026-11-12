@@ -3,38 +3,29 @@ package export
 import (
 	"ksef/core/certsdb"
 	"ksef/core/downloader"
+	"ksef/core/ksef"
 	"ksef/internal/http"
-	monthlyregistry "ksef/internal/invoicesdb/monthly-registry"
-
-	"github.com/spf13/viper"
 )
 
 type ExportDownloader struct {
-	vip            *viper.Viper
-	httpClient     *http.Client
-	registry       *monthlyregistry.Registry
-	params         downloader.Config
-	certsDB        *certsdb.CertsDB
-	archiveHandler *archiveHandler
+	httpClient *http.Client
+	httpConfig ksef.HTTPConfig
+	params     downloader.Config
+	certsDB    *certsdb.CertsDB
 }
 
 func NewDownloader(
-	vip *viper.Viper,
 	certsDB *certsdb.CertsDB,
 	httpClient *http.Client,
-	registry *monthlyregistry.Registry,
+	httpConfig ksef.HTTPConfig,
 ) *ExportDownloader {
 	return &ExportDownloader{
-		vip:        vip,
 		certsDB:    certsDB,
 		httpClient: httpClient,
-		registry:   registry,
+		httpConfig: httpConfig,
 	}
 }
 
 func (ed *ExportDownloader) Close() error {
-	if ed.archiveHandler != nil {
-		return ed.archiveHandler.Close()
-	}
 	return nil
 }

@@ -3,12 +3,12 @@ package v2
 import (
 	"ksef/core/certsdb"
 	"ksef/core/downloader"
-	"ksef/internal/client/v2/invoices/downloader/export"
+	"ksef/core/ksef"
+	"ksef/internal/client/v2/invoices"
 	downloaderinterface "ksef/internal/client/v2/invoices/downloader/interface"
 	"ksef/internal/client/v2/invoices/downloader/legacy"
-	"ksef/internal/client/v2/invoices/downloader/simple"
-	"ksef/internal/client/v2/invoices/downloader/smart"
 	monthlyregistry "ksef/internal/invoicesdb/monthly-registry"
+	"ksef/internal/runtime"
 
 	"github.com/spf13/viper"
 )
@@ -21,18 +21,17 @@ func (c *APIClient) InvoiceDownloader(
 	params downloader.Config,
 	registry *monthlyregistry.Registry,
 ) downloaderinterface.InvoiceDownloader {
-	if params.UseSmartMode {
-		return smart.NewDownloader(
-			vip, certsDB, c.authenticatedHTTPClient(), registry,
-		)
+	hashChecker := legacy.RegistryHashChecker{Registry: registry}
+	httpClient := c.authenticatedHTTPClient()
+	httpConfig := ksef.HTTPConfig{
+		PollWaitTime: runtime.HttpPollWaitTime(vip),
 	}
-	if params.UseExportMode {
-		return export.NewDownloader(
-			vip, certsDB, c.authenticatedHTTPClient(), registry,
-		)
-	}
-	return simple.NewDownloader(
-		c.authenticatedHTTPClient(),
-		legacy.RegistryHashChecker{Registry: registry},
+
+	return invoices.NewInvoiceDownloader(
+		params,
+		certsDB,
+		hashChecker,
+		httpClient,
+		httpConfig,
 	)
 }

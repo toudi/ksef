@@ -2,6 +2,7 @@ package export
 
 import (
 	"context"
+	"errors"
 	"os"
 
 	"ksef/internal/encryption"
@@ -60,10 +61,21 @@ func (ah *archiveHandler) DownloadExportFile(
 }
 
 func (ah *archiveHandler) Close() error {
-	logging.DownloadLogger.Debug("Zamykam archiwum ZIP")
-	if err := ah.contents.zipReader.Close(); err != nil {
-		return err
+	var errs []error
+
+	// contents is nil whenever the export failed before the archive was opened,
+	// and Close is still called on those paths.
+	if ah.contents != nil && ah.contents.zipReader != nil {
+		logging.DownloadLogger.Debug("Zamykam archiwum ZIP")
+		errs = append(errs, ah.contents.zipReader.Close())
+		ah.contents = nil
 	}
-	logging.DownloadLogger.Debug("Usuwam katalog roboczy", "dir", ah.workDir)
-	return os.RemoveAll(ah.workDir)
+
+	if ah.workDir != "" {
+		logging.DownloadLogger.Debug("Usuwam katalog roboczy", "dir", ah.workDir)
+		errs = append(errs, os.RemoveAll(ah.workDir))
+		ah.workDir = ""
+	}
+
+	return errors.Join(errs...)
 }

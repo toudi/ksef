@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+
+	"ksef/core/downloader"
 	"ksef/core/invoicedb"
 	"ksef/core/ksef"
 	"ksef/internal/client/v2/invoices/downloader/metadata"
@@ -22,6 +24,7 @@ func (sd *SimpleDownloader) DownloadInvoices(
 	metadataPage *types.InvoiceMetadataResponse,
 	subjectType ksef.SubjectType,
 	invoiceReady func(subjectType ksef.SubjectType, invoiceMeta ksef.InvoiceMetadata, content bytes.Buffer) error,
+	params downloader.Config,
 ) (err error) {
 	var (
 		finished             bool
@@ -33,8 +36,8 @@ func (sd *SimpleDownloader) DownloadInvoices(
 		// fetch all of the invoices from the page.
 		for _, invoice := range metadataPage.Invoices {
 			yearMonth := invoicedb.YearMonth{
-				Year:  sd.params.StartDate.Year(),
-				Month: int(sd.params.StartDate.Month()),
+				Year:  params.StartDate.Year(),
+				Month: int(params.StartDate.Month()),
 			}
 			exists, err := sd.hashChecker.ContainsHash(ctx, yearMonth, invoice.Checksum())
 			if err != nil {
@@ -64,7 +67,7 @@ func (sd *SimpleDownloader) DownloadInvoices(
 				ctx,
 				sd.httpClient,
 				subjectType,
-				sd.params,
+				params,
 				page+1,
 			)
 			if err != nil {

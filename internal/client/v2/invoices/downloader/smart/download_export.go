@@ -3,6 +3,7 @@ package smart
 import (
 	"bytes"
 	"context"
+
 	"ksef/core/ksef"
 	"ksef/internal/client/v2/invoices/downloader/export"
 )
@@ -17,10 +18,9 @@ func (sd *smartDownloader) downloadWithExport(
 ) error {
 	if sd.exportDownloader == nil {
 		sd.exportDownloader = export.NewDownloader(
-			sd.vip,
 			sd.certsDB,
 			sd.httpClient,
-			sd.registry,
+			sd.httpConfig,
 		)
 	}
 	return sd.exportDownloader.Download(ctx, sd.params, invoiceReady)

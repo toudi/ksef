@@ -5,13 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	baseHTTP "net/http"
+	"time"
+
 	"ksef/core/ksef"
 	"ksef/internal/encryption"
 	"ksef/internal/http"
 	"ksef/internal/logging"
-	"ksef/internal/runtime"
-	baseHTTP "net/http"
-	"time"
 
 	ratelimits "ksef/internal/client/v2/rate-limits"
 )
@@ -45,7 +45,7 @@ func (ed *ExportDownloader) fetchInvoices(
 		return err
 	}
 
-	statusPoller := time.NewTicker(runtime.HttpPollWaitTime(ed.vip))
+	statusPoller := time.NewTicker(ed.httpConfig.PollWaitTime)
 	defer statusPoller.Stop()
 
 	for !exportStatusReady {

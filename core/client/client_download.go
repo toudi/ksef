@@ -33,8 +33,9 @@ func (c *Client) DownloadInvoices(
 	dl := invoices.NewInvoiceDownloader(
 		cfg,
 		c.certsDB,
-		c.authenticatedHTTPClient(),
 		c.invoiceDB,
+		c.authenticatedHTTPClient(),
+		c.httpConfig.HTTPConfig,
 	)
 
 	for idx, month := range monthsRange {
