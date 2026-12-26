@@ -3,13 +3,15 @@ package interactive
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"time"
+
 	"ksef/core/certsdb"
+	"ksef/core/ksef"
 	"ksef/internal/client/v2/session/status"
 	"ksef/internal/client/v2/session/types"
 	"ksef/internal/encryption"
 	"ksef/internal/logging"
-	"net/http"
-	"time"
 
 	HTTP "ksef/internal/http"
 )
@@ -20,7 +22,7 @@ const (
 )
 
 type uploadSessionRequest struct {
-	FormCode   types.InvoiceFormCode        `json:"formCode"`
+	FormCode   ksef.InvoiceFormCode         `json:"formCode"`
 	Encryption encryption.CipherHTTPRequest `json:"encryption"`
 }
 type uploadSessionResponse struct {
@@ -34,7 +36,7 @@ type uploadSession struct {
 	seiRefNumbers map[string]string // mapping between local filename and KSeF reference numbers
 }
 
-func (s *Session) initialize(ctx context.Context, invoiceFormCode types.InvoiceFormCode) (*uploadSession, error) {
+func (s *Session) initialize(ctx context.Context, invoiceFormCode ksef.InvoiceFormCode) (*uploadSession, error) {
 	// prepare encryption data
 	var err error
 
@@ -88,7 +90,7 @@ func (s *Session) initialize(ctx context.Context, invoiceFormCode types.InvoiceF
 
 func (s *Session) uploadInvoicesForForm(
 	ctx context.Context,
-	invoiceFormCode types.InvoiceFormCode,
+	invoiceFormCode ksef.InvoiceFormCode,
 	files []types.Invoice,
 ) (*types.UploadSessionResult, error) {
 	us, err := s.initialize(ctx, invoiceFormCode)

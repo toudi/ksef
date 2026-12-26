@@ -7,18 +7,18 @@ import (
 	"path/filepath"
 	"time"
 
+	"ksef/core/client"
 	annualregistry "ksef/internal/invoicesdb/annual-registry"
 	monthlyregistry "ksef/internal/invoicesdb/monthly-registry"
 	statuschecker "ksef/internal/invoicesdb/status-checker"
 	statuscheckerconfig "ksef/internal/invoicesdb/status-checker/config"
 	"ksef/internal/invoicesdb/uploader"
-	uploaderconfig "ksef/internal/invoicesdb/uploader/config"
 	"ksef/internal/logging"
 )
 
 func (i *InvoicesDB) UploadOutstandingInvoices(
 	ctx context.Context,
-	uploaderConfig uploaderconfig.UploaderConfig,
+	uploaderConfig client.UploadConfig,
 	statusCheckerConfig statuscheckerconfig.StatusCheckerConfig,
 ) error {
 	uploader := uploader.NewUploader(i.vip, uploaderConfig, i.ksefClient)

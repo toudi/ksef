@@ -16,6 +16,7 @@ import (
 	"ksef/internal/pdf/printer"
 	"ksef/internal/runtime"
 	"ksef/internal/sei"
+	inputprocessors "ksef/internal/sei/input_processors"
 
 	"github.com/spf13/viper"
 )
@@ -23,6 +24,13 @@ import (
 var (
 	errUnableToDetectNIP           = errors.New("unable to detect NIP based on imported invoice files")
 	errUnableToSaveInvoiceRegistry = errors.New("unable to save monthly registry")
+)
+
+const (
+	cfgKeyCSVDelimiter = "csv.delimiter"
+	cfgKeyCSVEncoding  = "csv.encoding"
+	cfgKeySheetName    = "xlsx.sheet"
+	cfgKeyGenerator    = "generator"
 )
 
 type invoiceReadyHandlerFunc func(i *sei.ParsedInvoice) error
@@ -52,7 +60,19 @@ func (idb *InvoicesDB) Import(
 		}
 	} else {
 		// importing from other invoice sources (i.e. csv / yaml / ...)
-		importer, err := sei.SEI_Init(vip, sei.WithInvoiceReadyFunc(invoiceReadyHandler))
+		importer, err := sei.SEI_Init(
+			inputprocessors.InputProcessorConfig{
+				CSV: inputprocessors.CSVConfig{
+					Delimiter:              vip.GetString(cfgKeyCSVDelimiter),
+					EncodingConversionFile: vip.GetString(cfgKeyCSVEncoding),
+				},
+				XLSX: inputprocessors.XLSXConfig{
+					SheetName: vip.GetString(cfgKeySheetName),
+				},
+				Generator: vip.GetString(cfgKeyGenerator),
+			},
+			sei.WithInvoiceReadyFunc(invoiceReadyHandler),
+		)
 		if err != nil {
 			return err
 		}

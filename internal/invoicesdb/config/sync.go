@@ -1,6 +1,7 @@
 package config
 
 import (
+	"ksef/core/client"
 	"ksef/core/downloader"
 	downloaderconfig "ksef/internal/invoicesdb/downloader/config"
 	statuscheckerconfig "ksef/internal/invoicesdb/status-checker/config"
@@ -15,7 +16,7 @@ const (
 )
 
 type SyncConfig struct {
-	Uploader            uploaderconfig.UploaderConfig
+	Uploader            client.UploadConfig
 	Downloader          downloader.Config
 	StatusCheckerConfig statuscheckerconfig.StatusCheckerConfig
 }

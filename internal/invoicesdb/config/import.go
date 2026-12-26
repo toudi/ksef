@@ -1,6 +1,7 @@
 package config
 
 import (
+	"ksef/core/client"
 	uploaderconfig "ksef/internal/invoicesdb/uploader/config"
 
 	"github.com/spf13/pflag"
@@ -14,7 +15,7 @@ const (
 
 type UploadConfig struct {
 	Enabled        bool
-	UploaderConfig uploaderconfig.UploaderConfig
+	UploaderConfig client.UploadConfig
 }
 
 type ImportConfig struct {

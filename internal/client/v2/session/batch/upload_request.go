@@ -1,8 +1,8 @@
 package batch
 
 import (
+	"ksef/core/ksef"
 	"ksef/internal/client/v2/session/batch/archive"
-	"ksef/internal/client/v2/session/types"
 	"ksef/internal/encryption"
 )
 
@@ -12,7 +12,7 @@ type BatchSessionPayload struct {
 }
 
 type batchSessionInitRequest struct {
-	FormCode   types.InvoiceFormCode        `json:"formCode"`
+	FormCode   ksef.InvoiceFormCode         `json:"formCode"`
 	BatchFile  batchArchiveInfo             `json:"batchFile"`
 	Encryption encryption.CipherHTTPRequest `json:"encryption"`
 	Offline    bool                         `json:"offlineMode"`

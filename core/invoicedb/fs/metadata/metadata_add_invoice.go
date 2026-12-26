@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"context"
+
 	"ksef/core/invoicedb"
 	"ksef/core/ksef"
 )
@@ -18,4 +19,23 @@ func (fs *FSInvoiceMetadataStorage) AddReceivedInvoice(
 		return nil, err
 	}
 	return invoiceRegistry.AddReceivedInvoice(subjectType, meta, fs.nip, qrCodeBaseURL)
+}
+
+func (fs *FSInvoiceMetadataStorage) AddIssuedInvoice(
+	ctx context.Context,
+	meta invoicedb.InvoiceMetadata,
+) (*invoicedb.StoredInvoice, bool, error) {
+	// derive the year-month from the issue date - that's when the invoice
+	// belongs to, not when the import happened
+	yearMonth := invoicedb.YearMonth{
+		Year:  meta.IssueDate.Year(),
+		Month: int(meta.IssueDate.Month()),
+	}
+
+	invoiceRegistry, err := fs.getRegistryByYearMonth(yearMonth)
+	if err != nil {
+		return nil, false, err
+	}
+
+	return invoiceRegistry.AddIssuedInvoice(meta)
 }

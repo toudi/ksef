@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	sessionTypes "ksef/internal/client/v2/session/types"
+	"ksef/core/ksef"
 	"ksef/internal/invoicesdb/shared"
 	"ksef/internal/utils"
 )
@@ -38,9 +38,9 @@ func (i *Item) Hash() shared.ItemHash {
 }
 
 type XMLInvoice struct {
-	XMLName             xml.Name                     `xml:"Faktura"`
-	HeaderFormCode      sessionTypes.InvoiceFormCode `xml:"Naglowek>KodFormularza"`
-	GeneratedTimeRaw    string                       `xml:"Naglowek>DataWytworzeniaFa"`
+	XMLName             xml.Name             `xml:"Faktura"`
+	HeaderFormCode      ksef.InvoiceFormCode `xml:"Naglowek>KodFormularza"`
+	GeneratedTimeRaw    string               `xml:"Naglowek>DataWytworzeniaFa"`
 	GeneratedTime       time.Time
 	Issuer              string `xml:"Podmiot1>DaneIdentyfikacyjne>NIP"`
 	IssuerName          string `xml:"Podmiot1>DaneIdentyfikacyjne>Nazwa"`

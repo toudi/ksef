@@ -1,6 +1,7 @@
 package batch
 
 import (
+	"ksef/core/ksef"
 	"ksef/internal/client/v2/session/batch/archive"
 	"ksef/internal/client/v2/session/types"
 	"ksef/internal/encryption"
@@ -12,7 +13,7 @@ const (
 )
 
 func (b *Session) generateMetadataByFormCode(
-	formCode types.InvoiceFormCode,
+	formCode ksef.InvoiceFormCode,
 	files []types.Invoice,
 	cipher *encryption.Cipher,
 ) (*batchSessionInitRequest, error) {

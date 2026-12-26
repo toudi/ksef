@@ -4,14 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	baseHTTP "net/http"
+	"os"
+	"time"
+
 	"ksef/core/certsdb"
+	"ksef/core/ksef"
 	"ksef/internal/client/v2/session/status"
 	"ksef/internal/client/v2/session/types"
 	"ksef/internal/encryption"
 	"ksef/internal/logging"
-	baseHTTP "net/http"
-	"os"
-	"time"
 
 	HTTP "ksef/internal/http"
 )
@@ -59,7 +61,7 @@ type batchArchiveInfo struct {
 
 func (b *Session) uploadInvoicesForForm(
 	ctx context.Context,
-	formCode types.InvoiceFormCode,
+	formCode ksef.InvoiceFormCode,
 	files []types.Invoice,
 ) (*types.UploadSessionResult, error) {
 	logger := logging.UploadLogger.With("session type", "batch")

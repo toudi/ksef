@@ -2,9 +2,8 @@ package invoices
 
 import (
 	"errors"
-	"ksef/cmd/ksef/commands/client"
-	v2 "ksef/internal/client/v2"
-	"ksef/internal/invoicesdb"
+
+	"ksef/core/invoicedb"
 	invoicesdbconfig "ksef/internal/invoicesdb/config"
 	statuscheckerconfig "ksef/internal/invoicesdb/status-checker/config"
 	uploaderconfig "ksef/internal/invoicesdb/uploader/config"
@@ -44,40 +43,43 @@ func importRun(cmd *cobra.Command, args []string) error {
 	vip := viper.GetViper()
 	ctx := cmd.Context()
 
-	keyring, err := resources.Keyring(vip)
+	nip, err := runtime.GetNIP(vip)
 	if err != nil {
-		logging.SeiLogger.Error("błąd inicjalizacji keyringu", "err", err)
 		return err
 	}
-
-	certsDB, err := resources.CertsDB(vip)
+	invoiceDB, err := resources.InvoiceDB(vip, nip)
 	if err != nil {
 		return err
 	}
 
+	client, err := resources.Client(ctx, vip, nip)
+	if err != nil {
+		return err
+	}
 	defer resources.Close(ctx, nil)
 
-	ksefClient, err := client.InitClient(cmd, vip, keyring, v2.WithoutTokenManager())
-	if err != nil {
-		return errors.Join(errClientInit, err)
-	}
-	defer ksefClient.Close()
+	importConfig := invoicesdbconfig.GetImportConfig(vip)
 
-	// initialize the invoicesdb
-	invoicesDB, err := invoicesdb.NewInvoicesDB(
-		vip,
-		certsDB,
-		invoicesdb.WithKSeFClient(ksefClient),
-		invoicesdb.WithoutInitializingPrefix(),
-		invoicesdb.WithKeyring(keyring),
+	// first do the import part
+	_, stored, err := invoiceDB.ImportInvoiceFromFile(
+		ctx, args[0],
+		invoicedb.ImportConfig{Offline: importConfig.Offline},
+		// TODO / FIXME
+		// very ugly inline initialization. since I'm in the middle of a huge refactor, I'll let it
+		// slip but needs to be changed ASAP.
 	)
 	if err != nil {
-		return errors.Join(errInvoicesDBInit, err)
+		return err
 	}
-	return invoicesDB.Import(
-		ctx,
-		vip,
-		args[0],
-		vip.GetBool(flagNameConfirm),
-	)
+	if !stored {
+		logging.SeiLogger.Info("Faktura już istnieje w systemie - pomijam import")
+		return nil
+	}
+
+	// now check if user requested to upload it as well.
+	if importConfig.Upload.Enabled {
+		return client.Upload(ctx, importConfig.Upload.UploaderConfig)
+	}
+
+	return nil
 }

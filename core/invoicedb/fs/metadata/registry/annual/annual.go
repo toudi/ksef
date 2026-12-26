@@ -1,6 +1,7 @@
 package annual
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -26,6 +27,7 @@ type Registry struct {
 	dbfile string
 
 	invoices []*Invoice
+	dirty    bool
 }
 
 func Open(root string, yearMonth invoicedb.YearMonth) (*Registry, error) {
@@ -64,5 +66,17 @@ func Open(root string, yearMonth invoicedb.YearMonth) (*Registry, error) {
 }
 
 func (r *Registry) Close() error {
+	if !r.dirty {
+		return nil
+	}
+
+	if err := os.MkdirAll(filepath.Dir(r.dbfile), 0o755); err != nil {
+		return err
+	}
+	if err := utils.SaveYAML(r.invoices, r.dbfile); err != nil {
+		return fmt.Errorf("unable to save annual registry: %w", err)
+	}
+
+	r.dirty = false
 	return nil
 }

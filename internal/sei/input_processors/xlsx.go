@@ -12,10 +12,10 @@ import (
 )
 
 type XLSXDecoder struct {
-	config xlsxConfig
+	config XLSXConfig
 }
 
-func XLSXDecoder_Init(config xlsxConfig) *XLSXDecoder {
+func XLSXDecoder_Init(config XLSXConfig) *XLSXDecoder {
 	return &XLSXDecoder{config: config}
 }
 

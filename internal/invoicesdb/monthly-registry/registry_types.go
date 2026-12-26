@@ -1,12 +1,11 @@
 package monthlyregistry
 
 import (
+	"time"
+
 	"ksef/core/certsdb"
 	"ksef/core/ksef"
 	"ksef/internal/invoicesdb/shared"
-	"time"
-
-	sessionTypes "ksef/internal/client/v2/session/types"
 
 	"github.com/spf13/viper"
 )
@@ -72,7 +71,7 @@ type Invoice struct {
 }
 
 type InvoiceMetadata struct {
-	FormCode sessionTypes.InvoiceFormCode
+	FormCode ksef.InvoiceFormCode
 	Invoice  *Invoice
 	Filename string
 }

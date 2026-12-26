@@ -2,19 +2,33 @@ package metadata
 
 import (
 	"context"
-	"errors"
+
 	"ksef/core/invoicedb"
 )
 
-func (fs *FSInvoiceMetadataStorage) GetInvoiceByUID(
+func (fs *FSInvoiceMetadataStorage) GetInvoiceByRefNo(
 	ctx context.Context,
-	invoiceUID invoicedb.InvoiceUID,
+	yearMonth invoicedb.YearMonth,
+	refNo string,
 ) (*invoicedb.StoredInvoice, error) {
 	// retrieve metadata database by storage id
-	invoiceRegistry, err := fs.getRegistryByYearMonth(invoiceUID.YearMonth)
+	invoiceRegistry, err := fs.getRegistryByYearMonth(yearMonth)
 	if err != nil {
-		return nil, errors.Join(err, invoicedb.ErrNotFound)
+		return nil, err
 	}
 
-	return invoiceRegistry.GetInvoiceByUID(invoiceUID)
+	return invoiceRegistry.GetInvoiceByRefNo(refNo)
+}
+
+func (fs *FSInvoiceMetadataStorage) GetInvoiceByChecksum(
+	ctx context.Context,
+	yearMonth invoicedb.YearMonth,
+	checksum string,
+) (*invoicedb.StoredInvoice, error) {
+	invoiceRegistry, err := fs.getRegistryByYearMonth(yearMonth)
+	if err != nil {
+		return nil, err
+	}
+
+	return invoiceRegistry.GetInvoiceByChecksum(checksum)
 }

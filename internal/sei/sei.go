@@ -3,15 +3,14 @@ package sei
 import (
 	"errors"
 	"io"
-	"ksef/internal/interfaces"
-	"ksef/internal/sei/generators"
-	"ksef/internal/sei/parser"
 	"path/filepath"
 	"strings"
 
-	inputprocessors "ksef/internal/sei/input_processors"
+	"ksef/internal/interfaces"
+	"ksef/internal/sei/generators"
+	"ksef/internal/sei/parser"
 
-	"github.com/spf13/viper"
+	inputprocessors "ksef/internal/sei/input_processors"
 )
 
 var errUnknownSourceExtension = errors.New("unknown file extension")
@@ -28,18 +27,17 @@ type SEI struct {
 	invoiceExistsFunc func(refNo string) bool
 }
 
-func SEI_Init(vip *viper.Viper, initializers ...func(s *SEI)) (*SEI, error) {
+func SEI_Init(config inputprocessors.InputProcessorConfig, initializers ...func(s *SEI)) (*SEI, error) {
 	var err error
-	conversionParams := inputprocessors.GetInputProcessorConfig(vip)
 
 	var generator interfaces.Generator
 
-	if generator, err = generators.Generator(conversionParams.Generator); err != nil {
+	if generator, err = generators.Generator(config.Generator); err != nil {
 		return nil, err
 	}
 
 	sei := &SEI{
-		conversionParameters: conversionParams,
+		conversionParameters: config,
 		parser:               &parser.Parser{},
 		generator:            generator,
 		invoiceExistsFunc:    func(refNo string) bool { return false },

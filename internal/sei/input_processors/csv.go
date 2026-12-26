@@ -20,7 +20,7 @@ type CSVFormat struct {
 	encodingConversion     map[byte]string
 }
 
-func CSVDecoder_Init(config csvConfig) (InputProcessor, error) {
+func CSVDecoder_Init(config CSVConfig) (InputProcessor, error) {
 	decoder := &CSVFormat{
 		delimiter:              config.Delimiter,
 		encodingConversionFile: config.EncodingConversionFile,

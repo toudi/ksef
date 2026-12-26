@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+
 	"ksef/core/ksef"
 	"ksef/internal/utils"
 
@@ -11,7 +12,7 @@ import (
 type Environment struct {
 	ID           string
 	API          string // bramka API
-	QRCode       string // url do weryfikacji kodów QR
+	QRCodeURL    string // url do weryfikacji kodów QR
 	NIPValidator utils.NIPValidatorType
 }
 
@@ -27,19 +28,19 @@ var (
 	testEnvironment = Environment{
 		ID:           TestEnvironmentId,
 		API:          "https://api-test.ksef.mf.gov.pl",
-		QRCode:       "https://qr-test.ksef.mf.gov.pl",
+		QRCodeURL:    "https://qr-test.ksef.mf.gov.pl",
 		NIPValidator: utils.NIPLengthValidator,
 	}
 	demoEnvironment = Environment{
 		ID:           DemoEnvironmentId,
 		API:          "https://api-demo.ksef.mf.gov.pl",
-		QRCode:       "https://qr-demo.ksef.mf.gov.pl",
+		QRCodeURL:    "https://qr-demo.ksef.mf.gov.pl",
 		NIPValidator: utils.NIPValidator,
 	}
 	prodEnvironment = Environment{
 		ID:           ProdEnvironmentId,
 		API:          "https://api.ksef.mf.gov.pl",
-		QRCode:       "https://qr.ksef.mf.gov.pl",
+		QRCodeURL:    "https://qr.ksef.mf.gov.pl",
 		NIPValidator: utils.NIPValidator,
 	}
 )

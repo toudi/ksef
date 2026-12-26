@@ -4,15 +4,23 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"ksef/internal/logging"
-	"ksef/internal/sei"
-	inputprocessors "ksef/internal/sei/input_processors"
 	"os"
 	"path"
 	"time"
 
+	"ksef/internal/logging"
+	"ksef/internal/sei"
+	inputprocessors "ksef/internal/sei/input_processors"
+
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+)
+
+const (
+	cfgKeyCSVDelimiter = "csv.delimiter"
+	cfgKeyCSVEncoding  = "csv.encoding"
+	cfgKeySheetName    = "xlsx.sheet"
+	cfgKeyGenerator    = "generator"
 )
 
 var errTargetDirectoryDoesNotExist = errors.New("katalog docelowy nie istnieje. użyj flagi --mkdir / -m jeśli chcesz go stworzyć")
@@ -48,7 +56,7 @@ func generateRun(cmd *cobra.Command, args []string) error {
 		if !viper.GetBool("mkdir") {
 			return errTargetDirectoryDoesNotExist
 		}
-		if err = os.MkdirAll(output, 0775); err != nil {
+		if err = os.MkdirAll(output, 0o775); err != nil {
 			return err
 		}
 	}
@@ -57,8 +65,16 @@ func generateRun(cmd *cobra.Command, args []string) error {
 	var invoiceOrdNo int
 
 	sei, err := sei.SEI_Init(
-		vip,
-
+		inputprocessors.InputProcessorConfig{
+			CSV: inputprocessors.CSVConfig{
+				Delimiter:              vip.GetString(cfgKeyCSVDelimiter),
+				EncodingConversionFile: vip.GetString(cfgKeyCSVEncoding),
+			},
+			XLSX: inputprocessors.XLSXConfig{
+				SheetName: vip.GetString(cfgKeySheetName),
+			},
+			Generator: vip.GetString(cfgKeyGenerator),
+		},
 		sei.WithInvoiceReadyFunc(func(i *sei.ParsedInvoice) error {
 			xmlBuffer.Reset()
 			outputFile, err := os.Create(path.Join(output, fmt.Sprintf("invoice-%d.xml", invoiceOrdNo)))
