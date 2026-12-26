@@ -28,6 +28,13 @@ var (
 	errInvoicesDBInit = errors.New("error during invoicesDB init")
 )
 
+const (
+	cfgKeyCSVDelimiter = "csv.delimiter"
+	cfgKeyCSVEncoding  = "csv.encoding"
+	cfgKeySheetName    = "xlsx.sheet"
+	cfgKeyGenerator    = "generator"
+)
+
 func init() {
 	invoicesdbconfig.ImportFlags(importCommand.Flags())
 	inputprocessors.GeneratorFlags(importCommand.Flags())
@@ -63,10 +70,19 @@ func importRun(cmd *cobra.Command, args []string) error {
 	// first do the import part
 	_, stored, err := invoiceDB.ImportInvoiceFromFile(
 		ctx, args[0],
-		invoicedb.ImportConfig{Offline: importConfig.Offline},
-		// TODO / FIXME
-		// very ugly inline initialization. since I'm in the middle of a huge refactor, I'll let it
-		// slip but needs to be changed ASAP.
+		invoicedb.ImportConfig{
+			Offline: importConfig.Offline,
+			InputProcessorConfig: inputprocessors.InputProcessorConfig{
+				CSV: inputprocessors.CSVConfig{
+					Delimiter:              vip.GetString(cfgKeyCSVDelimiter),
+					EncodingConversionFile: vip.GetString(cfgKeyCSVEncoding),
+				},
+				XLSX: inputprocessors.XLSXConfig{
+					SheetName: vip.GetString(cfgKeySheetName),
+				},
+				Generator: vip.GetString(cfgKeyGenerator),
+			},
+		},
 	)
 	if err != nil {
 		return err

@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"ksef/core/invoicedb/invoice"
-	"ksef/internal/importer"
 	"ksef/internal/parser/sei"
 )
 
@@ -31,9 +30,6 @@ func (i *InvoiceDB) ImportInvoiceFromFile(
 	default:
 		return nil, false, fmt.Errorf("unsupported invoice format: %q", format)
 	}
-
-	// TODO: load the file, parse it according to `format` and import it
-	return nil, false, nil
 }
 
 // importXMLInvoice is the simplest case of them all - the caller has prepared invoice document in
@@ -81,6 +77,5 @@ func (i *InvoiceDB) importParsedInvoiceFromFile(
 	filePath string,
 	config ImportConfig,
 ) (*StoredInvoice, bool, error) {
-	_importer := &importer.InvoiceImporter{}
 	return nil, false, nil
 }
