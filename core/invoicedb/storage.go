@@ -16,6 +16,7 @@ const (
 	InvoiceFormatYAML InvoiceFormat = ".yaml"
 	InvoiceFormatXLSX InvoiceFormat = ".xlsx"
 	InvoiceFormatCSV  InvoiceFormat = ".csv"
+	InvoiceFormatJSON InvoiceFormat = ".json"
 )
 
 type YearMonth struct {

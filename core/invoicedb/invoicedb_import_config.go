@@ -8,6 +8,10 @@ import inputprocessors "ksef/internal/sei/input_processors"
 // core nor the SEI stack depends on viper.
 type ImportConfig struct {
 	Offline bool
+	// Confirm gates the parsed-source (CSV / XLSX / YAML / JSON) import:
+	// when false, the source is parsed but nothing is stored (dry run).
+	// The XML path ignores it, mirroring the legacy behaviour.
+	Confirm bool
 	// InputProcessorConfig holds the SEI input-processor settings:
 	// CSV delimiter and encoding-conversion file, XLSX sheet name,
 	// and the generator name.

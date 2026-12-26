@@ -68,10 +68,11 @@ func importRun(cmd *cobra.Command, args []string) error {
 	importConfig := invoicesdbconfig.GetImportConfig(vip)
 
 	// first do the import part
-	_, stored, err := invoiceDB.ImportInvoiceFromFile(
+	result, err := invoiceDB.ImportInvoiceFromFile(
 		ctx, args[0],
 		invoicedb.ImportConfig{
 			Offline: importConfig.Offline,
+			Confirm: vip.GetBool(flagNameConfirm),
 			InputProcessorConfig: inputprocessors.InputProcessorConfig{
 				CSV: inputprocessors.CSVConfig{
 					Delimiter:              vip.GetString(cfgKeyCSVDelimiter),
@@ -87,8 +88,12 @@ func importRun(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if !stored {
-		logging.SeiLogger.Info("Faktura już istnieje w systemie - pomijam import")
+	if result.NumStored == 0 {
+		// without --confirm the parsed import is a dry run: nothing was
+		// stored, which is expected, not a duplicate.
+		if vip.GetBool(flagNameConfirm) {
+			logging.SeiLogger.Info("Faktura już istnieje w systemie - pomijam import")
+		}
 		return nil
 	}
 

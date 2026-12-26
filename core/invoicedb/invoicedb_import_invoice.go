@@ -7,10 +7,25 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"ksef/core/invoicedb/invoice"
+	"ksef/core/invoicedb/invoice/checksum"
+	"ksef/internal/logging"
 	"ksef/internal/parser/sei"
+	seiconverter "ksef/internal/sei"
 )
+
+// ImportResult summarizes a single import call. A source file yields N
+// invoices (one for XML sources, N for CSV / XLSX / YAML / JSON sources),
+// so the result reports counts rather than a single stored invoice:
+// NumProcessed counts every invoice yielded by the source, NumStored counts
+// the invoices that were newly stored (duplicates and dry runs count as
+// processed but not stored).
+type ImportResult struct {
+	NumProcessed uint
+	NumStored    uint
+}
 
 // ImportInvoiceFromFile parses the invoice from the file specified by `filePath` and
 // then imports it to the metadata and storage
@@ -18,64 +33,146 @@ func (i *InvoiceDB) ImportInvoiceFromFile(
 	ctx context.Context,
 	filePath string,
 	config ImportConfig,
-) (*StoredInvoice, bool, error) {
+) (*ImportResult, error) {
 	format := InvoiceFormat(strings.ToLower(filepath.Ext(filePath)))
 
 	switch format {
 	case InvoiceFormatXML:
+		// XML format always covers a single Invoice
 		return i.importXMLInvoiceFromFile(ctx, filePath)
-	case InvoiceFormatYAML, InvoiceFormatXLSX, InvoiceFormatCSV:
-		// we need to initialize the converter
-		return i.importParsedInvoiceFromFile(ctx, filePath, config)
+	case InvoiceFormatYAML, InvoiceFormatXLSX, InvoiceFormatCSV, InvoiceFormatJSON:
+		// we need to initialize the converter because these formats
+		// can potentially yield multiple invoices from a single source file.
+		return i.importInvoicesFromFile(ctx, filePath, config)
 	default:
-		return nil, false, fmt.Errorf("unsupported invoice format: %q", format)
+		return nil, fmt.Errorf("unsupported invoice format: %q", format)
 	}
 }
 
 // importXMLInvoice is the simplest case of them all - the caller has prepared invoice document in
 // the format that ministry is expecting and the only thing we've got to do is to pass it to the
 // metadata and store it on disk
-func (i *InvoiceDB) importXMLInvoiceFromFile(ctx context.Context, srcFile string) (*StoredInvoice, bool, error) {
+func (i *InvoiceDB) importXMLInvoiceFromFile(ctx context.Context, srcFile string) (*ImportResult, error) {
+	result := &ImportResult{}
+
 	xmlInvoice, err := sei.ParseInvoice(srcFile)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	storedInvoice, err := i.GetInvoiceByChecksum(ctx, xmlInvoice.Checksum.ToHex())
-	if storedInvoice != nil && err == nil {
-		return storedInvoice, false, nil
-	}
-	if !errors.Is(err, ErrNotFound) {
-		return nil, false, err
-	}
+	result.NumProcessed++
 
-	// we've got the invoice metadata therfore we can pass it to generic import function
-	// which will decide if offline flag needs to be used and so on.
-	storedInvoice, _, err = i.metadataStorage.AddIssuedInvoice(
-		ctx,
-		InvoiceMetadata{
-			RefNo:     xmlInvoice.Metadata.InvoiceNumber,
-			IssueDate: xmlInvoice.Metadata.IssuedTime,
-		},
-	)
-	if err != nil {
-		return nil, false, err
+	if err := i.importRenderedInvoice(ctx, result, InvoiceMetadata{
+		RefNo:     xmlInvoice.Metadata.InvoiceNumber,
+		IssueDate: xmlInvoice.Metadata.IssuedTime,
+		Checksum:  xmlInvoice.Checksum.ToHex(),
+	}, xmlInvoice.Content); err != nil {
+		return nil, err
 	}
-
-	// now let's check if we're using filesystem-based implementation of the storage, because if so,
-	// we can use the copy file helper function
-	_, err = i.dataStorage.Store(
-		ctx,
-		bytes.NewReader(xmlInvoice.Content),
-		storedInvoice.StorageId(invoice.InvoiceFileXML),
-		false,
-	)
-	return storedInvoice, true, err
+	return result, nil
 }
 
-func (i *InvoiceDB) importParsedInvoiceFromFile(
+// dummyImportInvoiceReadyFunc is the dry-run ready handler: the source is
+// parsed, but nothing is rendered, stored or committed.
+func dummyImportInvoiceReadyFunc(*seiconverter.ParsedInvoice) error {
+	return nil
+}
+
+func (i *InvoiceDB) importInvoicesFromFile(
 	ctx context.Context,
 	filePath string,
 	config ImportConfig,
-) (*StoredInvoice, bool, error) {
-	return nil, false, nil
+) (*ImportResult, error) {
+	result := &ImportResult{}
+
+	var handler func(*seiconverter.ParsedInvoice) error
+	if config.Confirm {
+		handler = i.importInvoiceReadyFunc(ctx, result)
+	} else {
+		logging.SeiLogger.Info("nie wybrano flagi --confirm - żadne dane nie zostaną zapisane na dysku")
+		handler = dummyImportInvoiceReadyFunc
+	}
+
+	converter, err := seiconverter.SEI_Init(
+		config.InputProcessorConfig,
+		seiconverter.WithInvoiceReadyFunc(handler),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := converter.ProcessSourceFile(filePath); err != nil {
+		return nil, err
+	}
+
+	return result, nil
+}
+
+// importInvoiceReadyFunc returns the ready handler used when the import is
+// confirmed: each parsed invoice is deduplicated, rendered, checksummed and
+// stored, and the outcome is accumulated in result. Every invocation of the
+// handler counts as processed; only a successful AddIssuedInvoice + Store
+// counts as stored.
+func (i *InvoiceDB) importInvoiceReadyFunc(
+	ctx context.Context,
+	result *ImportResult,
+) func(*seiconverter.ParsedInvoice) error {
+	return func(p *seiconverter.ParsedInvoice) error {
+		result.NumProcessed++
+
+		// dedupe by reference number first: if the invoice is already
+		// in the metadata storage, skip it without re-rendering. The
+		// checksum of a freshly rendered invoice depends on the
+		// generation timestamp, so it cannot be trusted for this check.
+		if existing, err := i.GetInvoiceByRefNo(
+			ctx,
+			p.Invoice.Number,
+		); err == nil && existing != nil {
+			return nil
+		} else if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+
+		var content bytes.Buffer
+		if err := p.ToXML(time.Time{}, &content); err != nil {
+			return err
+		}
+
+		return i.importRenderedInvoice(ctx, result, InvoiceMetadata{
+			RefNo:     p.Invoice.Number,
+			IssueDate: p.Invoice.Issued,
+			Checksum:  checksum.Sum256(content.Bytes()).ToHex(),
+		}, content.Bytes())
+	}
+}
+
+// importRenderedInvoice stores a rendered invoice (already parsed, or
+// converted to XML by the SEI stack) in the metadata and data storage.
+// The caller counts the invoice as processed before calling; this function
+// counts it as stored only when the metadata storage actually creates a
+// new entry (created == false means identical content is already stored,
+// and its XML file is already on disk).
+func (i *InvoiceDB) importRenderedInvoice(
+	ctx context.Context,
+	result *ImportResult,
+	meta InvoiceMetadata,
+	content []byte,
+) error {
+	stored, created, err := i.metadataStorage.AddIssuedInvoice(ctx, meta)
+	if err != nil {
+		return err
+	}
+	if !created {
+		return nil
+	}
+
+	if _, err := i.dataStorage.Store(
+		ctx,
+		bytes.NewReader(content),
+		stored.StorageId(invoice.InvoiceFileXML),
+		false,
+	); err != nil {
+		return err
+	}
+	result.NumStored++
+	return nil
 }

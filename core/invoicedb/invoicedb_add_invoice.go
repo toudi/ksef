@@ -11,6 +11,6 @@ func (i *InvoiceDB) ImportInvoiceFromBuffer(
 	ctx context.Context,
 	buffer *bytes.Buffer,
 	format InvoiceFormat,
-) (*StoredInvoice, bool, error) {
-	return nil, false, nil
+) (*ImportResult, error) {
+	return nil, nil
 }
