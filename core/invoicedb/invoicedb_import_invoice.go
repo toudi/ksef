@@ -9,8 +9,10 @@ import (
 	"strings"
 	"time"
 
+	"ksef/core/certsdb"
 	"ksef/core/invoicedb/invoice"
 	"ksef/core/invoicedb/invoice/checksum"
+	"ksef/core/invoicedb/invoice/qrcode"
 	"ksef/internal/logging"
 	"ksef/internal/parser/sei"
 	seiconverter "ksef/internal/sei"
@@ -77,6 +79,16 @@ func dummyImportInvoiceReadyFunc(*seiconverter.ParsedInvoice) error {
 	return nil
 }
 
+var (
+	// errKSeFGatewayNotConfigured is returned by a confirmed parsed-source
+	// import when the InvoiceDB was not initialized with a KSeF gateway config:
+	// the QR code base URL is required to attach QR code data to stored invoices.
+	errKSeFGatewayNotConfigured      = errors.New("ksef gateway not configured: QR code base URL is required for import")
+	errCertsDBNotConfigured          = errors.New("certsDB not configured: offline QR code generation requires a certificate database")
+	errUnableToGetOfflineCertificate = errors.New("unable to get offline certificate")
+	errUnableToGenerateOfflineQRCode = errors.New("unable to generate offline QR code")
+)
+
 func (i *InvoiceDB) importInvoicesFromFile(
 	ctx context.Context,
 	filePath string,
@@ -86,7 +98,12 @@ func (i *InvoiceDB) importInvoicesFromFile(
 
 	var handler func(*seiconverter.ParsedInvoice) error
 	if config.Confirm {
-		handler = i.importInvoiceReadyFunc(ctx, result)
+		// a confirmed import attaches QR code data, so the gateway config
+		// (with its QR code base URL) must be present up front.
+		if i.ksefGateway == nil || i.ksefGateway.QRCodeBaseURL == "" {
+			return nil, errKSeFGatewayNotConfigured
+		}
+		handler = i.importInvoiceReadyFunc(ctx, result, config.Offline)
 	} else {
 		logging.SeiLogger.Info("nie wybrano flagi --confirm - żadne dane nie zostaną zapisane na dysku")
 		handler = dummyImportInvoiceReadyFunc
@@ -115,6 +132,7 @@ func (i *InvoiceDB) importInvoicesFromFile(
 func (i *InvoiceDB) importInvoiceReadyFunc(
 	ctx context.Context,
 	result *ImportResult,
+	forceOfflineMode bool,
 ) func(*seiconverter.ParsedInvoice) error {
 	return func(p *seiconverter.ParsedInvoice) error {
 		result.NumProcessed++
@@ -137,11 +155,48 @@ func (i *InvoiceDB) importInvoiceReadyFunc(
 			return err
 		}
 
-		return i.importRenderedInvoice(ctx, result, InvoiceMetadata{
+		checksumValue := checksum.Sum256(content.Bytes())
+		meta := InvoiceMetadata{
 			RefNo:     p.Invoice.Number,
 			IssueDate: p.Invoice.Issued,
-			Checksum:  checksum.Sum256(content.Bytes()).ToHex(),
-		}, content.Bytes())
+			Checksum:  checksumValue.ToHex(),
+		}
+		// Attach the invoice verification QR code from the gateway base
+		// URL. The gateway config is guaranteed by importInvoicesFromFile
+		// before the converter runs.
+		meta.QRCodes.Invoice = qrcode.GenerateInvoiceQRCode(
+			i.ksefGateway.QRCodeBaseURL,
+			p.Invoice.Issuer.NIP,
+			p.Invoice.Issued,
+			checksumValue,
+		)
+
+		// An invoice is marked offline either when the --offline flag is given, or
+		// when the invoice itself qualifies (source flag, or issued
+		// before the start of the current day). Offline invoices also
+		// get an offline QR code, signed with the offline certificate.
+		offlineMode := forceOfflineMode || p.Invoice.ShouldUseOfflineMode()
+		if offlineMode {
+			if i.certsDB == nil {
+				return errCertsDBNotConfigured
+			}
+			offlineQRCode, err := qrcode.GenerateOfflineQRCode(
+				ctx,
+				i.certsDB,
+				i.ksefGateway.QRCodeBaseURL,
+				p.Invoice.Issuer.NIP,
+				checksumValue,
+			)
+			if err != nil {
+				if errors.Is(err, certsdb.ErrCertificateNotFound) || errors.Is(err, certsdb.ErrAmbiguousCertificate) {
+					return errors.Join(errUnableToGetOfflineCertificate, err)
+				}
+				return errors.Join(errUnableToGenerateOfflineQRCode, err)
+			}
+			meta.QRCodes.Offline = offlineQRCode
+		}
+
+		return i.importRenderedInvoice(ctx, result, meta, content.Bytes())
 	}
 }
 

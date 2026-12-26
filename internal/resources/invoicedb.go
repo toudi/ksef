@@ -86,7 +86,22 @@ func invoiceDBLocked(vip *viper.Viper, NIP string) (*invoicedb.InvoiceDB, error)
 	invoiceMetadataStorage := invoiceMetadataStorageLocked(vip, NIP)
 	invoiceDataStorage := invoiceDataStorageLocked(vip)
 
-	invoiceDB, err := invoicedb.NewInvoiceDB(invoiceMetadataStorage, invoiceDataStorage)
+	gateway, err := runtime.GatewayConfig(vip)
+	if err != nil {
+		return nil, err
+	}
+
+	certsDB, err := CertsDB(vip)
+	if err != nil {
+		return nil, err
+	}
+
+	invoiceDB, err := invoicedb.NewInvoiceDB(
+		invoiceMetadataStorage,
+		invoiceDataStorage,
+		invoicedb.WithKSeFGateway(gateway),
+		invoicedb.WithCertsDB(certsDB),
+	)
 	if err != nil {
 		return nil, err
 	}

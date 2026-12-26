@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"ksef/core/certsdb"
 	"ksef/core/ksef"
 )
 
@@ -12,6 +13,7 @@ type InvoiceDB struct {
 	metadataStorage InvoiceMetadataStorage
 	maxMonthsLookup uint8
 	ksefGateway     *ksef.KSeFGatewayConfig
+	certsDB         *certsdb.CertsDB
 }
 
 type InvoiceDBInitializerFunc func(*InvoiceDB)

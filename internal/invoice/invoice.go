@@ -73,6 +73,17 @@ type Invoice struct {
 	KSeFFlags        *KSeFFlags
 }
 
+// ShouldUseOfflineMode reports whether the invoice should be treated as
+// generated in offline mode: either the source itself marks it offline
+// (KSeFFlags.Offline), or it was issued before the start of the current
+// day (today truncated to the start of the day, local time).
+func (i *Invoice) ShouldUseOfflineMode() bool {
+	if i.KSeFFlags != nil && i.KSeFFlags.Offline {
+		return true
+	}
+	return i.Issued.Before(time.Now().Local().Truncate(24 * time.Hour))
+}
+
 func (i *Invoice) Clear() {
 	i.Items = make([]*InvoiceItem, 0)
 	i.TotalPerVATRate = make(map[string]Amount)
