@@ -1,4 +1,4 @@
-// Package qrcode generates the verification QR codes for invoices — the
+// Package qrcode generates the verification QR codes for invoices - the
 // invoice QR code and the offline certificate QR code. It is a pure
 // generator: it never reads or writes anything itself, it only receives
 // everything it needs as arguments and returns the URL it builds.

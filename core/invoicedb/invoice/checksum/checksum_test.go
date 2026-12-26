@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	// sha256("") — a well-known fixed test vector.
+	// sha256("") - a well-known fixed test vector.
 	emptySHA256Hex    = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 	emptySHA256URL    = "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU="
 	emptySHA256RawURL = "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"
