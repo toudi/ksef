@@ -26,8 +26,9 @@ func init() {
 type Registry struct {
 	dbfile string
 
-	invoices []*Invoice
-	dirty    bool
+	invoices      []*Invoice
+	checksumIndex map[string]int
+	dirty         bool
 }
 
 func Open(root string, yearMonth invoicedb.YearMonth) (*Registry, error) {
@@ -54,6 +55,11 @@ func Open(root string, yearMonth invoicedb.YearMonth) (*Registry, error) {
 			return nil, err
 		}
 		registry.invoices = invoices
+	}
+
+	registry.checksumIndex = make(map[string]int, len(registry.invoices))
+	for index, invoice := range registry.invoices {
+		registry.checksumIndex[invoice.Checksum] = index
 	}
 
 	if openedRegistries[root] == nil {

@@ -93,6 +93,15 @@ type InvoiceMetadata struct {
 	QRCodes  invoice.InvoiceQRCodes
 }
 
+// UploadResult describes the outcome of an upload attempt for a single
+// invoice, as reported by the KSeF API during status checking. A successful
+// upload carries the assigned KSeF ref no; a failed upload carries the
+// error details instead. Only the non-empty fields are written back.
+type UploadResult struct {
+	KSeFRefNo    string
+	UploadErrors []string
+}
+
 // InvoiceMetadataStorage is responsible for keeping information about the
 // invoice metadata, such as:
 // - it's checksum
@@ -108,6 +117,15 @@ type InvoiceMetadataStorage interface {
 	GetInvoiceByChecksum(ctx context.Context, yearMonth YearMonth, checksum string) (*StoredInvoice, error)
 
 	ContainsHash(ctx context.Context, yearMonth YearMonth, checksum string) (bool, error)
+
+	// GetUnsyncedIssuedInvoices returns the issued invoices of the month that
+	// have not been uploaded yet: no KSeF ref no and no upload errors.
+	GetUnsyncedIssuedInvoices(ctx context.Context, yearMonth YearMonth) ([]*StoredInvoice, error)
+	// SetUploadResult records the upload outcome for the stored
+	// issued invoice (monthly registry) and its annual-registry mirror, by
+	// checksum. Only the non-empty fields of result are written. If the
+	// checksum is unknown, returns ErrNotFound.
+	SetUploadResult(ctx context.Context, yearMonth YearMonth, checksum string, result UploadResult) error
 
 	GetSyncParams(ctx context.Context, yearMonth YearMonth) (*InvoiceSyncParams, error)
 	SetSyncParams(ctx context.Context, yearMonth YearMonth, params InvoiceSyncParams) error
