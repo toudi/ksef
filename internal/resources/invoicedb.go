@@ -7,6 +7,7 @@ import (
 	"ksef/core/invoicedb"
 	fsInvoiceData "ksef/core/invoicedb/fs/data"
 	fsInvoiceMeta "ksef/core/invoicedb/fs/metadata"
+	fsUploadSession "ksef/core/upload_session/fs"
 	"ksef/internal/invoicesdb/config"
 	"ksef/internal/runtime"
 
@@ -17,11 +18,13 @@ var (
 	invoiceDBInstance                map[string]*invoicedb.InvoiceDB
 	invoiceFSDataStorageInstance     *fsInvoiceData.FSDataStorage
 	invoiceFSMetadataStorageInstance map[string]*fsInvoiceMeta.FSInvoiceMetadataStorage
+	invoiceFSSessionStorageInstance  map[string]*fsUploadSession.FSUploadSessionStorage
 )
 
 func init() {
 	invoiceDBInstance = make(map[string]*invoicedb.InvoiceDB)
 	invoiceFSMetadataStorageInstance = make(map[string]*fsInvoiceMeta.FSInvoiceMetadataStorage)
+	invoiceFSSessionStorageInstance = make(map[string]*fsUploadSession.FSUploadSessionStorage)
 }
 
 func InvoiceDataStorage(vip *viper.Viper) *fsInvoiceData.FSDataStorage {
@@ -61,6 +64,18 @@ func invoiceMetadataStorageLocked(vip *viper.Viper, NIP string) *fsInvoiceMeta.F
 	return instance
 }
 
+func uploadSessionStorageLocked(vip *viper.Viper, NIP string) *fsUploadSession.FSUploadSessionStorage {
+	if instance, exists := invoiceFSSessionStorageInstance[NIP]; exists {
+		return instance
+	}
+
+	root := filepath.Join(InvoiceStorageRoot(vip), NIP)
+
+	instance := fsUploadSession.NewFSUploadSessionStorage(root)
+	invoiceFSSessionStorageInstance[NIP] = instance
+	return instance
+}
+
 func InvoiceStorageRoot(vip *viper.Viper) string {
 	cfg := config.GetInvoicesDBConfig(vip)
 	environmentId := runtime.GetEnvironmentId(vip)
@@ -85,6 +100,7 @@ func invoiceDBLocked(vip *viper.Viper, NIP string) (*invoicedb.InvoiceDB, error)
 
 	invoiceMetadataStorage := invoiceMetadataStorageLocked(vip, NIP)
 	invoiceDataStorage := invoiceDataStorageLocked(vip)
+	uploadSessionStorage := uploadSessionStorageLocked(vip, NIP)
 
 	gateway, err := runtime.GatewayConfig(vip)
 	if err != nil {
@@ -99,6 +115,7 @@ func invoiceDBLocked(vip *viper.Viper, NIP string) (*invoicedb.InvoiceDB, error)
 	invoiceDB, err := invoicedb.NewInvoiceDB(
 		invoiceMetadataStorage,
 		invoiceDataStorage,
+		uploadSessionStorage,
 		invoicedb.WithKSeFGateway(gateway),
 		invoicedb.WithCertsDB(certsDB),
 	)

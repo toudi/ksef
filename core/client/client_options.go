@@ -1,6 +1,9 @@
 package client
 
-import "ksef/internal/client/v2/auth/validator"
+import (
+	"ksef/core/upload_session"
+	"ksef/internal/client/v2/auth/validator"
+)
 
 type ClientInitializer func(*Client)
 
@@ -15,6 +18,15 @@ func WithPDFRenderer(renderer InvoicePDFRenderer) ClientInitializer {
 func WithAuthValidator(v validator.AuthChallengeValidator) ClientInitializer {
 	return func(c *Client) {
 		c.authValidator = v
+	}
+}
+
+// WithUploadSessionStorage sets the upload session storage used by Upload
+// to record and query upload sessions. It is optional at Init time: only
+// Upload requires it, and Upload fails if it was not set.
+func WithUploadSessionStorage(storage upload_session.UploadSessionStorage) ClientInitializer {
+	return func(c *Client) {
+		c.uploadSessionStorage = storage
 	}
 }
 

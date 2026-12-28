@@ -10,6 +10,7 @@ import (
 	"ksef/core/keyring"
 	"ksef/core/ksef"
 	"ksef/core/ratelimits"
+	"ksef/core/upload_session"
 	"ksef/internal/client/v2/auth"
 	"ksef/internal/client/v2/auth/validator"
 	"ksef/internal/http"
@@ -35,12 +36,15 @@ type HTTPConfig struct {
 }
 
 type Client struct {
-	certsDB     *certsdb.CertsDB
-	invoiceDB   *invoicedb.InvoiceDB
-	keyring     keyring.Keyring
-	httpClient  *http.Client
-	gateway     ksef.KSeFGatewayConfig
-	pdfRenderer InvoicePDFRenderer
+	certsDB   *certsdb.CertsDB
+	invoiceDB *invoicedb.InvoiceDB
+	// uploadSessionStorage records and queries upload sessions. It is set
+	// via WithUploadSessionStorage and required only by Upload.
+	uploadSessionStorage upload_session.UploadSessionStorage
+	keyring              keyring.Keyring
+	httpClient           *http.Client
+	gateway              ksef.KSeFGatewayConfig
+	pdfRenderer          InvoicePDFRenderer
 
 	httpConfig    HTTPConfig
 	authValidator validator.AuthChallengeValidator

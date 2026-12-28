@@ -6,24 +6,41 @@ import (
 )
 
 // GetUnsyncedIssuedInvoices returns the issued invoices from the current and
-// previous month that have not been uploaded yet: no KSeF ref no and no
-// upload errors. The month window is decided here, mirroring the legacy
+// previous month that have not been uploaded yet: no KSeF ref no, no upload
+// errors, and not part of a pending (not yet processed) upload session. The
+// month window is decided here, mirroring the legacy
 // MonthsRangePreviousMonthGenerator used by the upload command (the 31st/1st
 // day problem: invoices issued on the 31st but uploaded on the 1st).
 func (i *InvoiceDB) GetUnsyncedIssuedInvoices(ctx context.Context) ([]*StoredInvoice, error) {
 	now := time.Now()
 	previous := now.AddDate(0, -1, 0)
-
-	var result []*StoredInvoice
-	for _, yearMonth := range []YearMonth{
+	// current + previous month: catches invoices issued on the 31st but uploaded on the 1st.
+	months := []YearMonth{
 		{Year: previous.Year(), Month: int(previous.Month())},
 		{Year: now.Year(), Month: int(now.Month())},
-	} {
+	}
+
+	// fetch the checksums of invoices that are already being uploaded (so we don't end up
+	// endlessly submitting the same invoices over and over)
+	pending, err := i.sessionStorage.FetchPendingInvoices(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var result []*StoredInvoice
+	for _, yearMonth := range months {
+		// potential candidates for upload ..
 		unsynced, err := i.metadataStorage.GetUnsyncedIssuedInvoices(ctx, yearMonth)
 		if err != nil {
 			return nil, err
 		}
-		result = append(result, unsynced...)
+		for _, invoice := range unsynced {
+			// .. but we're skipping the ones that are already being uploaded
+			if pending[invoice.Invoice.Checksum] {
+				continue
+			}
+			result = append(result, invoice)
+		}
 	}
 	return result, nil
 }

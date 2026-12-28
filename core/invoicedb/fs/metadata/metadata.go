@@ -12,8 +12,8 @@ import (
 var _ invoicedb.InvoiceMetadataStorage = (*FSInvoiceMetadataStorage)(nil)
 
 type FSInvoiceMetadataStorage struct {
-	root      string
-	nip       string
+	root string
+	nip  string
 
 	invoiceRegistries map[invoicedb.YearMonth]*registry.FSInvoiceRegistry
 }

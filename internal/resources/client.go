@@ -88,6 +88,7 @@ func clientLocked(ctx context.Context, vip *viper.Viper, NIP string) (*client.Cl
 		},
 		client.WithAuthValidator(authValidator),
 		client.WithPDFRenderer(NewPDFRenderer(vip, dataStorage)),
+		client.WithUploadSessionStorage(uploadSessionStorageLocked(vip, NIP)),
 	)
 	if err != nil {
 		return nil, err

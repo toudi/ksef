@@ -7,6 +7,7 @@ import (
 
 	"ksef/core/invoicedb/invoice"
 	"ksef/core/ksef"
+	"ksef/core/yearmonth"
 )
 
 type InvoiceFormat string
@@ -19,10 +20,10 @@ const (
 	InvoiceFormatJSON InvoiceFormat = ".json"
 )
 
-type YearMonth struct {
-	Year  int
-	Month int
-}
+// YearMonth is defined in the leaf core/yearmonth package so that other
+// core packages (e.g. upload_session) can use it without importing
+// invoicedb.
+type YearMonth = yearmonth.YearMonth
 
 type StorageId struct {
 	NIP       string
