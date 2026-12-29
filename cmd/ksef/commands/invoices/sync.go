@@ -1,11 +1,8 @@
 package invoices
 
 import (
-	"ksef/cmd/ksef/commands/client"
 	"ksef/cmd/ksef/flags"
-	"ksef/internal/invoicesdb"
-	"ksef/internal/invoicesdb/config"
-	"ksef/internal/logging"
+	downloaderconfig "ksef/internal/invoicesdb/downloader/config"
 	"ksef/internal/resources"
 	"ksef/internal/runtime"
 
@@ -22,7 +19,8 @@ var syncCommand = &cobra.Command{
 func init() {
 	flagSet := syncCommand.Flags()
 	flags.NIP(flagSet)
-	config.SyncFlags(flagSet)
+	registerUploadFlags(flagSet)
+	downloaderconfig.DownloaderFlags(flagSet, "download")
 	runtime.CertProfileFlag(flagSet)
 	InvoicesCommand.AddCommand(syncCommand)
 }
@@ -39,39 +37,33 @@ func syncInvoicesRun(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	keyring, err := resources.Keyring(vip)
-	if err != nil {
-		logging.SeiLogger.Error("błąd inicjalizacji keyringu", "err", err)
-		return err
-	}
-	certsDB, err := resources.CertsDB(vip)
+	client, err := resources.Client(ctx, vip, nip)
 	if err != nil {
 		return err
 	}
-
 	defer resources.Close(ctx, nil)
 
-	ksefClient, err := client.InitClient(cmd, vip, keyring)
-	if err != nil {
+	// step 1. upload any invoices that are ready for processing.
+	uploadConfig := getUploadConfig(vip, nip)
+	statusCheckerConfig := uploadConfig.StatusCheckerConfig
+	// Force Wait off: the next step checks the status of all pending
+	// sessions (including the ones just recorded), so waiting inline
+	// here would check them twice.
+	uploadConfig.Wait = false
+	if err := client.Upload(ctx, uploadConfig); err != nil {
 		return err
 	}
 
-	invoicesDB, err := invoicesdb.OpenForNIP(
-		nip,
-		vip,
-		certsDB,
-		invoicesdb.WithKSeFClient(ksefClient),
-		invoicesdb.WithMonthsRangeGenerator(invoicesdb.MonthsRangePreviousMonthGenerator),
-	)
-	if err != nil {
-		return err
-	}
-	if err = invoicesDB.Sync(
-		ctx,
-		vip,
-	); err != nil {
+	// step 2. check status for any upload sessions that have not yet
+	// been checked, with the original Wait setting.
+	if err := client.CheckPendingUploadSessions(ctx, statusCheckerConfig); err != nil {
 		return err
 	}
 
-	return ksefClient.WaitForTokenManagerLoop()
+	// step 3. download invoices.
+	downloaderConfig, err := downloaderconfig.GetDownloaderConfig(vip, "download")
+	if err != nil {
+		return err
+	}
+	return client.DownloadInvoices(ctx, downloaderConfig)
 }
