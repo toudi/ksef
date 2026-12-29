@@ -1,16 +1,14 @@
 package invoices
 
 import (
-	"ksef/cmd/ksef/commands/client"
-	"ksef/core/certsdb"
+	"sync"
+
 	"ksef/core/downloader"
-	kr "ksef/core/keyring"
 	"ksef/internal/invoicesdb"
 	downloaderconfig "ksef/internal/invoicesdb/downloader/config"
 	"ksef/internal/logging"
 	"ksef/internal/resources"
 	"ksef/internal/runtime"
-	"sync"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -33,17 +31,6 @@ func downloadRunParalell(cmd *cobra.Command, baseViper *viper.Viper, numWorkers 
 		return err
 	}
 
-	keyring, err := resources.Keyring(baseViper)
-	if err != nil {
-		logging.SeiLogger.Error("błąd inicjalizacji keyringu", "err", err)
-		return err
-	}
-	// the certificates database is a process-wide singleton - create it here,
-	// on the main goroutine, before the workers start. the workers only read it.
-	certsDB, err := resources.CertsDB(baseViper)
-	if err != nil {
-		return err
-	}
 	defer resources.Close(cmd.Context(), nil)
 
 	// now let's determine if there is less nip's to process than number of
@@ -59,12 +46,14 @@ func downloadRunParalell(cmd *cobra.Command, baseViper *viper.Viper, numWorkers 
 	errChannel := make(chan downloadError)
 
 	for range numWorkers {
-		go downloadWorker(cmd, &wg, baseViper, downloaderConfig, keyring, certsDB, nipChannel, errChannel)
+		go downloadWorker(cmd, &wg, baseViper, downloaderConfig, nipChannel, errChannel)
 	}
 
 	// start the error listening function
 	var errors []downloadError
+	errDone := make(chan struct{})
 	go func() {
+		defer close(errDone)
 		for err := range errChannel {
 			errors = append(errors, err)
 		}
@@ -83,6 +72,7 @@ func downloadRunParalell(cmd *cobra.Command, baseViper *viper.Viper, numWorkers 
 	logging.DownloadLogger.Info("Oczekiwanie na zakończenie pobierania faktur")
 	wg.Wait()
 	close(errChannel)
+	<-errDone
 
 	if len(errors) > 0 {
 		logging.DownloadLogger.Info("Podczas pobierania wystąpiły następujące błędy")
@@ -99,8 +89,6 @@ func downloadWorker(
 	wg *sync.WaitGroup,
 	baseViper *viper.Viper,
 	downloaderConfig downloader.Config,
-	keyring kr.Keyring,
-	certsDB *certsdb.CertsDB,
 	nipChannel <-chan string,
 	errorsChannel chan<- downloadError,
 ) {
@@ -110,7 +98,7 @@ func downloadWorker(
 		vip := cloneViper(baseViper)
 		runtime.SetNIP(vip, nip)
 
-		if err := doDownload(cmd, vip, nip, downloaderConfig, keyring, certsDB); err != nil {
+		if err := doDownload(cmd, vip, nip, downloaderConfig); err != nil {
 			errorsChannel <- downloadError{
 				NIP: nip,
 				err: err,
@@ -119,31 +107,25 @@ func downloadWorker(
 	}
 }
 
-// this may seem weird, but it's actually easier to make this function look "almost" natural
-// and return the error. This way, the "inner" function can focus on the actual logic of downloading invoices
-// whereas the wrapper (i.e. worker in the worker pool) can focus on dealing with error channel and so on.
-// from the perspective of this function - there's nothing magical - it just instantiates the KSeFClient
-// and uses defer to close it.
+// this may seem weird, but it's actually easier to make this function look
+// "almost" natural
+// and return the error. This way, the "inner" function can focus on the
+// actual logic of downloading invoices whereas the wrapper (i.e. worker in
+// the worker pool) can focus on dealing with error channel and so on.
+// from the perspective of this function - there's nothing magical - it
+// just builds the core client for this NIP via resources.Client (which
+// caches one client per NIP and registers its destructor with
+// resources.Close) and downloads through it.
 func doDownload(
 	cmd *cobra.Command,
 	vip *viper.Viper,
 	nip string,
 	downloaderConfig downloader.Config,
-	keyring kr.Keyring,
-	certsDB *certsdb.CertsDB,
 ) error {
-	ksefClient, err := client.InitClient(cmd, vip, keyring)
-	if err != nil {
-		return err
-	}
-	defer ksefClient.Close()
-
-	invoicesDB, err := invoicesdb.OpenForNIP(
-		nip, vip, certsDB, invoicesdb.WithKSeFClient(ksefClient),
-	)
+	cli, err := resources.Client(cmd.Context(), vip, nip)
 	if err != nil {
 		return err
 	}
 
-	return invoicesDB.DownloadInvoices(cmd.Context(), vip, downloaderConfig)
+	return cli.DownloadInvoices(cmd.Context(), downloaderConfig)
 }
