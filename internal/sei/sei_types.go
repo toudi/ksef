@@ -1,6 +1,7 @@
 package sei
 
 import (
+	"fmt"
 	"io"
 	"time"
 
@@ -49,5 +50,8 @@ func (p *ParsedInvoice) ToXML(generationTime time.Time, dst io.Writer) error {
 }
 
 func (s *SEI) invoiceReady(i *invoice.Invoice) error {
+	if err := i.Validate(); err != nil {
+		return fmt.Errorf("correction invoice validation failed: %w", err)
+	}
 	return s.invoiceReadyFunc(&ParsedInvoice{Invoice: i, sei: s})
 }

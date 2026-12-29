@@ -4,7 +4,90 @@ import (
 	"testing"
 
 	"ksef/internal/money"
+
+	"github.com/stretchr/testify/require"
 )
+
+func TestIsEmpty(t *testing.T) {
+	tests := []struct {
+		name     string
+		item     InvoiceItem
+		expected bool
+	}{
+		{
+			name: "zero-value item is empty",
+			item: InvoiceItem{
+				RowNo:      1,
+				Before:     false,
+				Attributes: make(map[string]string),
+				UnitPrice: Price{
+					Vat: VAT{Description: "0"},
+				},
+			},
+			expected: true,
+		},
+		{
+			name: "non-empty Attributes is not empty",
+			item: InvoiceItem{
+				RowNo:      1,
+				Before:     false,
+				Attributes: map[string]string{"foo": "bar"},
+			},
+			expected: false,
+		},
+		{
+			name: "with data is not empty",
+			item: InvoiceItem{
+				RowNo:       1,
+				Before:      false,
+				Description: "Test item",
+				Quantity: money.MonetaryValue{
+					Amount:        10,
+					DecimalPlaces: 0,
+				},
+				UnitPrice: Price{
+					MonetaryValue: money.MonetaryValue{
+						Amount: 100,
+					},
+					Vat: VAT{Rate: 23},
+				},
+				Attributes: make(map[string]string),
+			},
+			expected: false,
+		},
+		{
+			name: "Vat rate=0 with Description=\"0\" is empty (auto-set default)",
+			item: InvoiceItem{
+				RowNo:  1,
+				Before: false,
+				UnitPrice: Price{
+					Vat: VAT{Rate: 0, Description: "0"},
+				},
+				Attributes: make(map[string]string),
+			},
+			expected: true,
+		},
+		{
+			name: "Before=true with no data is empty",
+			item: InvoiceItem{
+				RowNo:      1,
+				Before:     true,
+				Attributes: make(map[string]string),
+				UnitPrice: Price{
+					Vat: VAT{Description: "0"},
+				},
+			},
+			expected: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			isEmpty := tt.item.IsEmpty()
+			require.Equal(t, tt.expected, isEmpty, "IsEmpty() = %v, want %v", isEmpty, tt.expected)
+		})
+	}
+}
 
 type Expected struct {
 	Net   int

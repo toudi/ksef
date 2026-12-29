@@ -38,12 +38,17 @@ func (ii *InvoiceItem) Amount() Amount {
 }
 
 func (ii InvoiceItem) IsEmpty() bool {
-	// this may be tricky, however we've got a (sort of) nasty trick up uour sleves
-	// what we can do is we can initialize an empty item, set the row number to the one
-	// we're comparing and compare that instead. so the end result would be to compare
-	// an item that consists of all of the zero values and checking if this one (ii)
-	// also consists of all of the zero values (apart from the row number)
-	emptyItem := InvoiceItem{RowNo: ii.RowNo, Before: ii.Before}
+	// "0" is the auto-set default from AddItem when rate=0
+	emptyItem := InvoiceItem{
+		RowNo:      ii.RowNo,
+		Before:     ii.Before,
+		Attributes: make(map[string]string),
+		UnitPrice: Price{
+			Vat: VAT{
+				Description: "0",
+			},
+		},
+	}
 
 	return reflect.DeepEqual(ii, emptyItem)
 }

@@ -12,6 +12,13 @@ func (i *Invoice) AddItem(item *InvoiceItem) error {
 
 	amount := item.Amount()
 
+	// Correction invoices: subtract "before" amounts from totals
+	if item.Before {
+		amount.Net *= -1
+		amount.Gross *= -1
+		amount.VAT *= -1
+	}
+
 	i.adjustTotalAmount(amount, item.UnitPrice.Vat.Description)
 
 	return nil

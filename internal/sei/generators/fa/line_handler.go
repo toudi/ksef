@@ -58,6 +58,9 @@ func (fg *FAGenerator) LineHandler(
 		if err != nil {
 			return err
 		}
+		if rodzaj, ok := data["RodzajFaktury"]; ok {
+			inv.Type = rodzaj
+		}
 	}
 
 	if commonMarker || fg.isCommonData(section) {
@@ -125,6 +128,14 @@ func (fg *FAGenerator) LineHandler(
 				// old mnemonic for FA_2
 				if value == "1" {
 					item.UnitPrice.Vat.Description = "np I"
+				}
+			case "stanprzed":
+				if value == "1" || value == "true" {
+					item.Before = true
+				}
+			case "nrwierszafa":
+				if rowNo, err := strconv.Atoi(value); err == nil {
+					item.RowNo = rowNo
 				}
 			default:
 				item.Attributes[field] = value
