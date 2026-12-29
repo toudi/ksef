@@ -19,7 +19,7 @@ type StatusCheckerConfig struct {
 	// WaitTimeout elapses. Without Wait no status checking runs at all.
 	Wait bool
 	// WaitTimeout bounds the polling. Zero falls back to
-	// defaultWaitTimeout.
+	// DefaultStatusCheckWaitTimeout.
 	WaitTimeout time.Duration
 	// InvoicePDF renders a PDF for each successfully processed invoice.
 	InvoicePDF bool
@@ -29,7 +29,7 @@ type StatusCheckerConfig struct {
 	// the core path downloads UPO only, conversion is not performed.
 	UPOConvertToPDF bool
 	// UPOTimeout bounds the UPO download. Zero falls back to
-	// defaultWaitTimeout.
+	// DefaultStatusCheckWaitTimeout.
 	UPOTimeout time.Duration
 	// UPODestDir is the directory UPO files are written to.
 	UPODestDir string
@@ -50,10 +50,10 @@ type StatusCheckerConfig struct {
 // returned config being fully populated.
 func (c StatusCheckerConfig) withDefaults() StatusCheckerConfig {
 	if c.WaitTimeout <= 0 {
-		c.WaitTimeout = defaultWaitTimeout
+		c.WaitTimeout = DefaultStatusCheckWaitTimeout
 	}
 	if c.UPOTimeout <= 0 {
-		c.UPOTimeout = defaultWaitTimeout
+		c.UPOTimeout = DefaultStatusCheckWaitTimeout
 	}
 	if c.pollInterval <= 0 {
 		c.pollInterval = defaultPollInterval

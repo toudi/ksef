@@ -18,9 +18,10 @@ var (
 )
 
 const (
-	// defaultWaitTimeout bounds status polling when the config does not
-	// set one, mirroring the legacy status-checker default.
-	defaultWaitTimeout = 5 * time.Minute
+	// DefaultStatusCheckWaitTimeout bounds status polling when the config does not
+	// set one, mirroring the legacy status-checker default. Exported so
+	// the cmd layer can use the same value as the flag default.
+	DefaultStatusCheckWaitTimeout = 5 * time.Minute
 	// defaultPollInterval is the delay between status polls.
 	defaultPollInterval = 5 * time.Second
 )

@@ -12,7 +12,7 @@ const (
 	cfgKeyStatusWait        = "status.wait"
 	cfgKeyStatusWaitTimeout = "status.wait.timeout"
 	cfgKeyUPODownload       = "upo"
-	cfgKeyUPOPdf            = "upo.pdf"
+	cfgKeyUPOPDF            = "upo.pdf"
 	cfgKeyUPOTimeout        = "upo.timeout"
 
 	defaultWaitTimeout = time.Duration(5 * time.Minute)
@@ -36,7 +36,7 @@ func StatusCheckerFlags(flagSet *pflag.FlagSet) {
 	flagSet.Duration(cfgKeyStatusWaitTimeout, defaultWaitTimeout, "maksymalny czas oczekiwania na przetworzenie sesji")
 	flagSet.Bool(cfgKeyInvoicePdf, false, "generuj PDF dla faktur pomyślnie przesłanych do KSeF")
 	flagSet.Bool(cfgKeyUPODownload, false, "pobierz UPO po przetworzeniu sesji")
-	flagSet.Bool(cfgKeyUPOPdf, false, "konwertuj UPO do PDF")
+	flagSet.Bool(cfgKeyUPOPDF, false, "konwertuj UPO do PDF")
 	flagSet.Duration(cfgKeyUPOTimeout, defaultWaitTimeout, "Maksymalny czas oczekiwania na rezultat pobrania UPO")
 }
 
@@ -59,7 +59,7 @@ func GetStatusCheckerConfig(vip *viper.Viper) StatusCheckerConfig {
 		InvoicePDF:  vip.GetBool(cfgKeyInvoicePdf),
 		UPODownloaderConfig: UPODownloaderConfig{
 			Enabled:      vip.GetBool(cfgKeyUPODownload),
-			ConvertToPDF: vip.GetBool(cfgKeyUPOPdf),
+			ConvertToPDF: vip.GetBool(cfgKeyUPOPDF),
 			Timeout:      upoDownloadTimeout,
 		},
 	}

@@ -1,12 +1,7 @@
 package invoices
 
 import (
-	"ksef/cmd/ksef/commands/client"
 	"ksef/cmd/ksef/flags"
-	"ksef/internal/invoicesdb"
-	statuscheckerconfig "ksef/internal/invoicesdb/status-checker/config"
-	uploaderconfig "ksef/internal/invoicesdb/uploader/config"
-	"ksef/internal/logging"
 	"ksef/internal/resources"
 	"ksef/internal/runtime"
 
@@ -22,8 +17,7 @@ var uploadCommand = &cobra.Command{
 }
 
 func init() {
-	uploaderconfig.UploaderFlags(uploadCommand.Flags())
-	statuscheckerconfig.StatusCheckerFlags(uploadCommand.Flags())
+	registerUploadFlags(uploadCommand.Flags())
 	flags.NIP(uploadCommand.Flags())
 	runtime.CertProfileFlag(uploadCommand.Flags())
 	InvoicesCommand.AddCommand(uploadCommand)
@@ -37,38 +31,16 @@ func uploadInvoicesRun(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	keyring, err := resources.Keyring(vip)
+	nip, err := runtime.GetNIP(vip)
 	if err != nil {
-		logging.SeiLogger.Error("błąd inicjalizacji keyringu", "err", err)
 		return err
 	}
-	certsDB, err := resources.CertsDB(vip)
+
+	client, err := resources.Client(ctx, vip, nip)
 	if err != nil {
 		return err
 	}
 	defer resources.Close(ctx, nil)
 
-	ksefClient, err := client.InitClient(cmd, vip, keyring)
-	if err != nil {
-		return err
-	}
-	defer ksefClient.Close()
-
-	// initialize the invoicesdb
-	invoicesDB, err := invoicesdb.NewInvoicesDB(
-		vip,
-		certsDB,
-		invoicesdb.WithKSeFClient(ksefClient),
-		invoicesdb.WithKeyring(keyring),
-		invoicesdb.WithMonthsRangeGenerator(invoicesdb.MonthsRangePreviousMonthGenerator),
-	)
-	if err != nil {
-		return err
-	}
-
-	return invoicesDB.UploadOutstandingInvoices(
-		ctx,
-		uploaderconfig.GetUploaderConfig(vip),
-		statuscheckerconfig.GetStatusCheckerConfig(vip),
-	)
+	return client.Upload(ctx, getUploadConfig(vip, nip))
 }

@@ -5,8 +5,6 @@ import (
 
 	"ksef/core/invoicedb"
 	invoicesdbconfig "ksef/internal/invoicesdb/config"
-	statuscheckerconfig "ksef/internal/invoicesdb/status-checker/config"
-	uploaderconfig "ksef/internal/invoicesdb/uploader/config"
 	"ksef/internal/logging"
 	"ksef/internal/resources"
 	"ksef/internal/runtime"
@@ -39,8 +37,7 @@ func init() {
 	invoicesdbconfig.ImportFlags(importCommand.Flags())
 	inputprocessors.GeneratorFlags(importCommand.Flags())
 	runtime.CertProfileFlag(importCommand.Flags())
-	uploaderconfig.UploaderFlags(importCommand.Flags())
-	statuscheckerconfig.StatusCheckerFlags(importCommand.Flags())
+	registerUploadFlags(importCommand.Flags())
 
 	importCommand.Flags().SortFlags = false
 	InvoicesCommand.AddCommand(importCommand)
@@ -99,7 +96,7 @@ func importRun(cmd *cobra.Command, args []string) error {
 
 	// now check if user requested to upload it as well.
 	if importConfig.Upload.Enabled {
-		return client.Upload(ctx, importConfig.Upload.UploaderConfig)
+		return client.Upload(ctx, getUploadConfig(vip, nip))
 	}
 
 	return nil
