@@ -93,20 +93,20 @@ func TestUpdateSessionStatusEnrichesExistingSessionAcrossMonths(t *testing.T) {
 	statusResponse.SuccessfulInvoiceCount = 1
 	statusResponse.FailedInvoiceCount = 1
 
-	require.NoError(t, storage.UpdateSessionStatus(context.Background(), "session-1", statusResponse,
-		[]status.InvoiceInfo{
-			{
-				Checksum:      "checksum-1",
-				InvoiceNumber: "FV/2026/04/00001",
-				KSeFRefNo:     "1234567890/20260415000000000001/1",
-				Status:        status.InvoiceStatus{Code: 200},
-			},
-			{
-				Checksum:      "checksum-2",
-				InvoiceNumber: "FV/2026/04/00002",
-				Status:        status.InvoiceStatus{Code: 400, Description: "rejected", Details: []string{"invalid document"}},
-			},
-		}))
+	statusResponse.Invoices = []status.InvoiceInfo{
+		{
+			Checksum:      "checksum-1",
+			InvoiceNumber: "FV/2026/04/00001",
+			KSeFRefNo:     "1234567890/20260415000000000001/1",
+			Status:        status.InvoiceStatus{Code: 200},
+		},
+		{
+			Checksum:      "checksum-2",
+			InvoiceNumber: "FV/2026/04/00002",
+			Status:        status.InvoiceStatus{Code: 400, Description: "rejected", Details: []string{"invalid document"}},
+		},
+	}
+	require.NoError(t, storage.UpdateSessionStatus(context.Background(), "session-1", statusResponse))
 
 	sessions, err := storage.Sessions(context.Background())
 	require.NoError(t, err)
@@ -134,7 +134,7 @@ func TestUpdateSessionStatusUnknownSession(t *testing.T) {
 
 	statusResponse := &status.StatusResponse{}
 	statusResponse.Status.Code = 200
-	require.ErrorIs(t, storage.UpdateSessionStatus(context.Background(), "no-such-session", statusResponse, nil),
+	require.ErrorIs(t, storage.UpdateSessionStatus(context.Background(), "no-such-session", statusResponse),
 		upload_session.ErrSessionNotFound)
 }
 
@@ -147,10 +147,10 @@ func TestUpdateSessionStatusUnknownInvoice(t *testing.T) {
 	// initialized with: the update is rejected and nothing is recorded
 	statusResponse := &status.StatusResponse{}
 	statusResponse.Status.Code = 200
-	require.ErrorIs(t, storage.UpdateSessionStatus(context.Background(), "session-1", statusResponse,
-		[]status.InvoiceInfo{
-			{Checksum: "checksum-unknown", InvoiceNumber: "FV/2026/04/00001"},
-		}), upload_session.ErrInvoiceNotFound)
+	statusResponse.Invoices = []status.InvoiceInfo{
+		{Checksum: "checksum-unknown", InvoiceNumber: "FV/2026/04/00001"},
+	}
+	require.ErrorIs(t, storage.UpdateSessionStatus(context.Background(), "session-1", statusResponse), upload_session.ErrInvoiceNotFound)
 
 	sessions, err := storage.Sessions(context.Background())
 	require.NoError(t, err)
@@ -168,7 +168,7 @@ func TestUpdateSessionStatusUnprocessedIsNoOp(t *testing.T) {
 	// status, or the invoice would drop out of the pending set early
 	statusResponse := &status.StatusResponse{}
 	statusResponse.Status.Code = 100
-	require.NoError(t, storage.UpdateSessionStatus(context.Background(), "session-1", statusResponse, nil))
+	require.NoError(t, storage.UpdateSessionStatus(context.Background(), "session-1", statusResponse))
 
 	sessions, err := storage.Sessions(context.Background())
 	require.NoError(t, err)
@@ -185,14 +185,14 @@ func TestUpdateSessionStatusInvoiceErrors(t *testing.T) {
 
 	statusResponse := &status.StatusResponse{}
 	statusResponse.Status.Code = 200
-	require.NoError(t, storage.UpdateSessionStatus(context.Background(), "session-1", statusResponse,
-		[]status.InvoiceInfo{
-			{
-				Checksum:      "checksum-1",
-				InvoiceNumber: "FV/2026/04/00001",
-				Status:        status.InvoiceStatus{Code: 400, Details: []string{"rejected"}},
-			},
-		}))
+	statusResponse.Invoices = []status.InvoiceInfo{
+		{
+			Checksum:      "checksum-1",
+			InvoiceNumber: "FV/2026/04/00001",
+			Status:        status.InvoiceStatus{Code: 400, Details: []string{"rejected"}},
+		},
+	}
+	require.NoError(t, storage.UpdateSessionStatus(context.Background(), "session-1", statusResponse))
 
 	sessions, err := storage.Sessions(context.Background())
 	require.NoError(t, err)
@@ -240,7 +240,7 @@ func TestFetchPendingInvoices(t *testing.T) {
 	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-2", now, "checksum-processed")))
 	processed := &status.StatusResponse{}
 	processed.Status.Code = 200
-	require.NoError(t, storage.UpdateSessionStatus(context.Background(), "session-2", processed, nil))
+	require.NoError(t, storage.UpdateSessionStatus(context.Background(), "session-2", processed))
 
 	pending, err := storage.FetchPendingInvoices(context.Background())
 	require.NoError(t, err)

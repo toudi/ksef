@@ -181,7 +181,6 @@ func (f *fakeUploadSessionStorage) UpdateSessionStatus(
 	_ context.Context,
 	sessionID string,
 	statusResponse *status.StatusResponse,
-	invoices []status.InvoiceInfo,
 ) error {
 	for _, yearMonth := range []YearMonth{
 		{Year: time.Now().Year(), Month: int(time.Now().Month())},
@@ -196,7 +195,7 @@ func (f *fakeUploadSessionStorage) UpdateSessionStatus(
 				if !statusResponse.IsProcessed() {
 					return nil
 				}
-				for _, invoiceInfo := range invoices {
+				for _, invoiceInfo := range statusResponse.Invoices {
 					if err := addInfoAboutInvoiceFakeInvoice(
 						uploadSession,
 						invoiceInfo,

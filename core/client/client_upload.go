@@ -22,9 +22,10 @@ var (
 // Upload uploads the unsynced issued invoices (current + previous month,
 // excluding invoices already part of a pending upload session) through an
 // interactive or batch session, and records each resulting session as
-// pending in the upload session storage. Status checking (assigning KSeF
-// ref nos / upload errors) is not part of this step: recorded sessions
-// stay pending until checked.
+// pending in the upload session storage. When config.Wait is set, the
+// recorded sessions are then status-checked: ref nos / upload errors are
+// written back, and UPO and invoice PDFs are produced as enabled. Without
+// Wait the recorded sessions stay pending until checked.
 func (c *Client) Upload(
 	ctx context.Context,
 	config UploadConfig,
@@ -69,10 +70,16 @@ func (c *Client) Upload(
 		return err
 	}
 
+	sessionIDs := make([]string, 0, len(results))
 	for _, result := range results {
 		if err := c.uploadSessionStorage.InitializeSession(ctx, result); err != nil {
 			return err
 		}
+		sessionIDs = append(sessionIDs, result.SessionID)
+	}
+
+	if config.Wait {
+		return c.CheckSessions(ctx, config.StatusCheckerConfig, sessionIDs)
 	}
 
 	return nil

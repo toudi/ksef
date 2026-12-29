@@ -49,7 +49,6 @@ type UploadSessionStorage interface {
 		ctx context.Context,
 		sessionID string,
 		status *status.StatusResponse,
-		invoices []status.InvoiceInfo,
 	) error
 	// Sessions returns all recorded upload sessions from the current and
 	// the previous month.

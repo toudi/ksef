@@ -19,7 +19,6 @@ func (fs *FSUploadSessionStorage) UpdateSessionStatus(
 	_ context.Context,
 	sessionID string,
 	statusResponse *status.StatusResponse,
-	invoices []status.InvoiceInfo,
 ) error {
 	// we don't want to get rid of invoice ID's until they are finished
 	// processing
@@ -37,7 +36,7 @@ func (fs *FSUploadSessionStorage) UpdateSessionStatus(
 		if !found {
 			continue
 		}
-		for _, invoiceUploadStatus := range invoices {
+		for _, invoiceUploadStatus := range statusResponse.Invoices {
 			if err := setInvoiceUploadStatus(entry, invoiceUploadStatus); err != nil {
 				return err
 			}

@@ -156,11 +156,11 @@ func TestInvoiceDBGetUnsyncedIssuedInvoices(t *testing.T) {
 		// (it would get its KSeF ref no via the status check, in Stage 4)
 		processedStatus := &status.StatusResponse{}
 		processedStatus.Status.Code = 200
+		processedStatus.Invoices = []status.InvoiceInfo{{Checksum: "checksum-previous"}}
 		require.NoError(t, sessionStorage.UpdateSessionStatus(
 			context.Background(),
 			"session-1",
 			processedStatus,
-			[]status.InvoiceInfo{{Checksum: "checksum-previous"}},
 		))
 
 		unsynced, err := db.GetUnsyncedIssuedInvoices(context.Background())
