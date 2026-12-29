@@ -10,7 +10,7 @@ type rowEntry struct {
 }
 
 // ValidateCorrectionInvoice checks that a correction invoice has properly paired
-// StanPrzed rows: each NrWierszaFa must appear exactly twice — once with
+// StanPrzed rows: each NrWierszaFa must appear exactly twice - once with
 // StanPrzed=1 (Before=true) and once with StanPrzed absent/false (Before=false).
 func ValidateCorrectionInvoice(inv *Invoice) error {
 	if inv.Type != "KOR" {

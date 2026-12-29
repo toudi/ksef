@@ -7,25 +7,29 @@ import (
 	"ksef/internal/sei/generators/fa_3_1"
 )
 
-var registry map[string]interfaces.Generator
+// registry maps a generator id to a factory, not an instance: each lookup
+// builds a fresh generator seeded with the factory defaults. A shared
+// instance would leak commonData (accumulated by LineHandler from `common:`
+// blocks and issuer/header sections) into unrelated sources and tests.
+var registry map[string]func() interfaces.Generator
 
-func registerGenerator(name string, g interfaces.Generator) {
+func registerGenerator(name string, factory func() interfaces.Generator) {
 	if registry == nil {
-		registry = make(map[string]interfaces.Generator, 0)
+		registry = make(map[string]func() interfaces.Generator)
 	}
 
-	registry[name] = g
+	registry[name] = factory
 }
 
 func Generator(id string) (interfaces.Generator, error) {
-	generator, exists := registry[id]
+	factory, exists := registry[id]
 	if !exists {
 		return nil, fmt.Errorf("unknown generator: %s", id)
 	}
 
-	return generator, nil
+	return factory(), nil
 }
 
 func init() {
-	registerGenerator("fa-3_1.0", fa_3_1.GeneratorFactory())
+	registerGenerator("fa-3_1.0", fa_3_1.GeneratorFactory)
 }

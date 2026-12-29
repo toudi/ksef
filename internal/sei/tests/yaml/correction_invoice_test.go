@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"ksef/internal/sei"
+	inputprocessors "ksef/internal/sei/input_processors"
 	"ksef/internal/sei/tests/recorder"
 
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 )
 
@@ -164,10 +164,13 @@ const expectedCorrectionInvoice = `
 `
 
 func TestParsingCorrectionInvoice(t *testing.T) {
-	vip := viper.New()
-	vip.Set("generator", "fa-3_1.0")
 	recorder := recorder.NewRecorder()
-	sei, err := sei.SEI_Init(vip, sei.WithInvoiceReadyFunc(recorder.Ready))
+	sei, err := sei.SEI_Init(
+		inputprocessors.InputProcessorConfig{
+			Generator: "fa-3_1.0",
+		},
+		sei.WithInvoiceReadyFunc(recorder.Ready),
+	)
 	require.NoError(t, err)
 
 	reader := bytes.NewReader([]byte(correctionInvoiceYAML))
@@ -225,10 +228,13 @@ Faktura:
 // TestParsingCorrectionInvoiceMissingPair verifies that a correction invoice
 // with a missing "after" row (no StanPrzed row) is rejected.
 func TestParsingCorrectionInvoiceMissingPair(t *testing.T) {
-	vip := viper.New()
-	vip.Set("generator", "fa-3_1.0")
 	recorder := recorder.NewRecorder()
-	sei, err := sei.SEI_Init(vip, sei.WithInvoiceReadyFunc(recorder.Ready))
+	sei, err := sei.SEI_Init(
+		inputprocessors.InputProcessorConfig{
+			Generator: "fa-3_1.0",
+		},
+		sei.WithInvoiceReadyFunc(recorder.Ready),
+	)
 	require.NoError(t, err)
 
 	// YAML with only a "before" row, no "after" row

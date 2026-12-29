@@ -2,12 +2,13 @@ package yaml
 
 import (
 	"bytes"
-	"ksef/internal/sei"
-	"ksef/internal/sei/tests/recorder"
 	"strings"
 	"testing"
 
-	"github.com/spf13/viper"
+	"ksef/internal/sei"
+	inputprocessors "ksef/internal/sei/input_processors"
+	"ksef/internal/sei/tests/recorder"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -148,10 +149,13 @@ const expectedReversalInvoice = `
 `
 
 func TestParsingReversalInvoice(t *testing.T) {
-	vip := viper.New()
-	vip.Set("generator", "fa-3_1.0")
 	recorder := recorder.NewRecorder()
-	sei, err := sei.SEI_Init(vip, sei.WithInvoiceReadyFunc(recorder.Ready))
+	sei, err := sei.SEI_Init(
+		inputprocessors.InputProcessorConfig{
+			Generator: "fa-3_1.0",
+		},
+		sei.WithInvoiceReadyFunc(recorder.Ready),
+	)
 	require.NoError(t, err)
 
 	reader := bytes.NewReader([]byte(reversalInvoiceYAML))
