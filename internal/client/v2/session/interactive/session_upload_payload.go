@@ -2,7 +2,6 @@ package interactive
 
 import (
 	"encoding/base64"
-	"os"
 
 	"ksef/internal/utils"
 )
@@ -16,15 +15,9 @@ type SessionUploadPayload struct {
 	OfflineMode             bool   `json:"offlineMode"`
 }
 
-func (s *Session) getUploadPayload(us *uploadSession, filename string, offline bool) (*SessionUploadPayload, error) {
+func (s *Session) getUploadPayload(us *uploadSession, invoiceBytes []byte, offline bool) (*SessionUploadPayload, error) {
 	var payload SessionUploadPayload
 	var err error
-
-	// first of all, let's open the invoice file
-	invoiceBytes, err := os.ReadFile(filename)
-	if err != nil {
-		return nil, err
-	}
 	// now we can start populating the payload.
 	payload.InvoiceSize = len(invoiceBytes)
 	if payload.InvoiceHash, err = utils.Sha256Base64(invoiceBytes); err != nil {

@@ -57,7 +57,7 @@ func (i *InvoiceDB) ImportInvoiceFromFile(
 func (i *InvoiceDB) importXMLInvoiceFromFile(ctx context.Context, srcFile string) (*ImportResult, error) {
 	result := &ImportResult{}
 
-	xmlInvoice, err := sei.ParseInvoice(srcFile)
+	xmlInvoice, err := sei.ParseInvoiceFile(srcFile)
 	if err != nil {
 		return nil, err
 	}

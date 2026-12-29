@@ -3,9 +3,9 @@ package upload_session
 import (
 	"context"
 	"errors"
-	"time"
 
 	"ksef/internal/client/v2/session/status"
+	sessionTypes "ksef/internal/client/v2/session/types"
 )
 
 var (
@@ -39,9 +39,7 @@ type UploadSessionStorage interface {
 	// invoices. It errors if a session with the given ID already exists.
 	InitializeSession(
 		ctx context.Context,
-		sessionID string,
-		timestamp time.Time,
-		checksums []string,
+		result *sessionTypes.UploadSessionResult,
 	) error
 	// UpdateSessionStatus applies a status check result to an existing
 	// session. The update only takes effect once the session is

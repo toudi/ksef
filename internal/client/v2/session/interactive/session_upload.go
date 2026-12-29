@@ -17,7 +17,7 @@ func (s *Session) uploadFile(
 	us *uploadSession,
 	file sessionTypes.Invoice,
 ) error {
-	payload, err := s.getUploadPayload(us, file.Filename, file.Offline)
+	payload, err := s.getUploadPayload(us, file.Content, file.Offline)
 	if err != nil {
 		return err
 	}
@@ -35,8 +35,6 @@ func (s *Session) uploadFile(
 	if err != nil {
 		return err
 	}
-
-	us.seiRefNumbers[file.Filename] = resp.ReferenceNumber
 
 	return nil
 }

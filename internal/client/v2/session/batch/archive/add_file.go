@@ -1,43 +1,33 @@
 package archive
 
 import (
+	"bytes"
 	"errors"
 	"io"
-	"os"
-	"path"
 )
 
 var ErrExeedsMaxSize = errors.New("archive exceeds maximum filesize")
 
-func (a *Archive) AddFile(fileName string) error {
-	fileInfo, err := os.Stat(fileName)
-	if err != nil {
-		return err
-	}
-
-	if (a.size + int64(fileInfo.Size())) > a.maxFileSize {
+// AddFile adds the invoice content to the archive under the given entry
+// name.
+func (a *Archive) AddFile(name string, content []byte) error {
+	if (a.size + int64(len(content))) > a.maxFileSize {
 		return ErrExeedsMaxSize
 	}
 
-	if err = a.addFileToArchive(fileName); err != nil {
+	if err := a.addFileToArchive(name, content); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-func (a *Archive) addFileToArchive(fileName string) error {
-	fileEntry, err := a.writer.Create(path.Base(fileName))
+func (a *Archive) addFileToArchive(name string, content []byte) error {
+	fileEntry, err := a.writer.Create(name)
 	if err != nil {
 		return err
 	}
-	// copy the file
-	fileObj, err := os.Open(fileName)
-	if err != nil {
-		return err
-	}
-	defer fileObj.Close()
-	if _, err = io.Copy(fileEntry, fileObj); err != nil {
+	if _, err := io.Copy(fileEntry, bytes.NewReader(content)); err != nil {
 		return err
 	}
 	return nil

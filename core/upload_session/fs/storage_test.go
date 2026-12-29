@@ -11,6 +11,7 @@ import (
 	"ksef/core/upload_session"
 	"ksef/core/upload_session/fs"
 	"ksef/internal/client/v2/session/status"
+	sessionTypes "ksef/internal/client/v2/session/types"
 	"ksef/internal/client/v2/upo"
 )
 
@@ -22,14 +23,27 @@ func TestSessionsMissingFile(t *testing.T) {
 	require.Empty(t, sessions)
 }
 
+// uploadResult builds the *sessionTypes.UploadSessionResult shape
+// interactive/batch UploadInvoices returns: checksums only, no status yet.
+func uploadResult(sessionID string, timestamp time.Time, checksums ...string) *sessionTypes.UploadSessionResult {
+	invoices := make([]status.InvoiceInfo, 0, len(checksums))
+	for _, checksum := range checksums {
+		invoices = append(invoices, status.InvoiceInfo{Checksum: checksum})
+	}
+	return &sessionTypes.UploadSessionResult{
+		Timestamp: timestamp,
+		SessionID: sessionID,
+		Invoices:  invoices,
+	}
+}
+
 func TestInitializeSessionCreatesPendingSession(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "data")
 	storage := fs.NewFSUploadSessionStorage(root)
 
 	// the shape interactive/batch UploadInvoices returns: checksums only,
 	// no status yet
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-1", time.Now(),
-		[]string{"checksum-1", "checksum-2"}))
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-1", time.Now(), "checksum-1", "checksum-2")))
 
 	sessions, err := storage.Sessions(context.Background())
 	require.NoError(t, err)
@@ -49,10 +63,8 @@ func TestInitializeSessionCreatesPendingSession(t *testing.T) {
 func TestInitializeSessionExistingSession(t *testing.T) {
 	storage := fs.NewFSUploadSessionStorage(filepath.Join(t.TempDir(), "data"))
 
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-1", time.Now(),
-		[]string{"checksum-1"}))
-	require.ErrorIs(t, storage.InitializeSession(context.Background(), "session-1", time.Now(),
-		[]string{"checksum-2"}), upload_session.ErrSessionExists)
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-1", time.Now(), "checksum-1")))
+	require.ErrorIs(t, storage.InitializeSession(context.Background(), uploadResult("session-1", time.Now(), "checksum-2")), upload_session.ErrSessionExists)
 
 	sessions, err := storage.Sessions(context.Background())
 	require.NoError(t, err)
@@ -67,8 +79,7 @@ func TestUpdateSessionStatusEnrichesExistingSessionAcrossMonths(t *testing.T) {
 
 	// the upload happened last month: the session is filed under the
 	// month of its timestamp
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-1", previous,
-		[]string{"checksum-1", "checksum-2"}))
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-1", previous, "checksum-1", "checksum-2")))
 
 	// the status check runs this month and enriches the entry in the
 	// previous month's registry, not a new one in the current month's
@@ -130,8 +141,7 @@ func TestUpdateSessionStatusUnknownSession(t *testing.T) {
 func TestUpdateSessionStatusUnknownInvoice(t *testing.T) {
 	storage := fs.NewFSUploadSessionStorage(filepath.Join(t.TempDir(), "data"))
 
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-1", time.Now(),
-		[]string{"checksum-1"}))
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-1", time.Now(), "checksum-1")))
 
 	// the status check mentions an invoice the session was not
 	// initialized with: the update is rejected and nothing is recorded
@@ -152,8 +162,7 @@ func TestUpdateSessionStatusUnknownInvoice(t *testing.T) {
 func TestUpdateSessionStatusUnprocessedIsNoOp(t *testing.T) {
 	storage := fs.NewFSUploadSessionStorage(filepath.Join(t.TempDir(), "data"))
 
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-1", time.Now(),
-		[]string{"checksum-1"}))
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-1", time.Now(), "checksum-1")))
 
 	// the session is not processed yet: the update must not record a
 	// status, or the invoice would drop out of the pending set early
@@ -172,8 +181,7 @@ func TestUpdateSessionStatusUnprocessedIsNoOp(t *testing.T) {
 func TestUpdateSessionStatusInvoiceErrors(t *testing.T) {
 	storage := fs.NewFSUploadSessionStorage(filepath.Join(t.TempDir(), "data"))
 
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-1", time.Now(),
-		[]string{"checksum-1"}))
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-1", time.Now(), "checksum-1")))
 
 	statusResponse := &status.StatusResponse{}
 	statusResponse.Status.Code = 200
@@ -197,8 +205,7 @@ func TestDelete(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "data")
 	storage := fs.NewFSUploadSessionStorage(root)
 
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-1", time.Now(),
-		[]string{"checksum-1"}))
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-1", time.Now(), "checksum-1")))
 
 	sessions, err := storage.Sessions(context.Background())
 	require.NoError(t, err)
@@ -228,11 +235,9 @@ func TestFetchPendingInvoices(t *testing.T) {
 	previous := now.AddDate(0, -1, 0)
 
 	// a pending session from last month carries checksum-pending
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-1", previous,
-		[]string{"checksum-pending"}))
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-1", previous, "checksum-pending")))
 	// a processed session from this month contributes nothing
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-2", now,
-		[]string{"checksum-processed"}))
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-2", now, "checksum-processed")))
 	processed := &status.StatusResponse{}
 	processed.Status.Code = 200
 	require.NoError(t, storage.UpdateSessionStatus(context.Background(), "session-2", processed, nil))
@@ -247,10 +252,8 @@ func TestSaveSortsNewestFirst(t *testing.T) {
 	storage := fs.NewFSUploadSessionStorage(root)
 	now := time.Now()
 
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-old", now,
-		[]string{"checksum-old"}))
-	require.NoError(t, storage.InitializeSession(context.Background(), "session-new", now.Add(time.Hour),
-		[]string{"checksum-new"}))
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-old", now, "checksum-old")))
+	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-new", now.Add(time.Hour), "checksum-new")))
 
 	reloaded := fs.NewFSUploadSessionStorage(root)
 	sessions, err := reloaded.Sessions(context.Background())

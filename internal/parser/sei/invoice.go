@@ -94,13 +94,20 @@ func (xi *XMLInvoice) Participants() map[string]any {
 // 	}
 // }
 
-func ParseInvoice(sourceFile string) (*Invoice, error) {
-	var invoice Invoice
-	var err error
-	invoice.Content, err = os.ReadFile(sourceFile)
+// ParseInvoiceFile reads and parses an invoice from the file at sourceFile.
+func ParseInvoiceFile(sourceFile string) (*Invoice, error) {
+	content, err := os.ReadFile(sourceFile)
 	if err != nil {
 		return nil, errors.Join(errUnableToReadFile, err)
 	}
+	return ParseInvoiceContent(content)
+}
+
+// ParseInvoiceContent parses an invoice from its raw XML bytes.
+func ParseInvoiceContent(content []byte) (*Invoice, error) {
+	var invoice Invoice
+	var err error
+	invoice.Content = content
 	invoice.Checksum = checksum.Sum256(invoice.Content)
 	if err = xml.Unmarshal(invoice.Content, &invoice.Metadata); err != nil {
 		return nil, errors.Join(errUnableToParseXML, err)

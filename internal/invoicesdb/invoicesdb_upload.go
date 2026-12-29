@@ -77,7 +77,9 @@ func (i *InvoicesDB) UploadOutstandingInvoices(
 				logging.InvoicesDBLogger.Info("faktura jest w trakcie przetwarzania - pomijam", "numer faktury", invoice.Invoice.RefNo, "suma kontrolna", invoice.Invoice.Checksum)
 				continue
 			}
-			uploader.AddToQueue(invoice)
+			if err := uploader.AddToQueue(invoice); err != nil {
+				return err
+			}
 			invoiceChecksumToRegistryMapping[invoice.Invoice.Checksum] = registry
 			if _, exists := monthToAnnualRegistryMapping[month]; !exists {
 				annualRegistry, err := annualregistry.OpenForMonth(i.vip, month)

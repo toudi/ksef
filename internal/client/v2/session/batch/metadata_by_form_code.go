@@ -32,7 +32,7 @@ func (b *Session) generateMetadataByFormCode(
 	}
 
 	for _, file := range files {
-		if err = _archive.AddFile(file.Filename); err != nil {
+		if err = _archive.AddFile(file.Name, file.Content); err != nil {
 			if err == archive.ErrExeedsMaxSize {
 				// this is not a fatal error. we can simply rerun the program and it will pick up the rest of the files
 				// also.. it's highly unlikely that anybody using this program will actually have so many invoices that

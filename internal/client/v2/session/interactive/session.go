@@ -3,19 +3,17 @@ package interactive
 import (
 	"context"
 	"errors"
+
 	"ksef/core/certsdb"
 	"ksef/internal/client/v2/session/types"
 	"ksef/internal/logging"
 
 	HTTP "ksef/internal/http"
-
-	"github.com/spf13/viper"
 )
 
 type Session struct {
 	httpClient *HTTP.Client
 	certsDB    *certsdb.CertsDB
-	vip        *viper.Viper
 }
 
 var (
@@ -23,11 +21,10 @@ var (
 	ErrProbablyUsedSend          = errors.New("upload command probably used previously")
 )
 
-func NewSession(httpClient *HTTP.Client, certsDB *certsdb.CertsDB, vip *viper.Viper) *Session {
+func NewSession(httpClient *HTTP.Client, certsDB *certsdb.CertsDB) *Session {
 	return &Session{
 		httpClient: httpClient,
 		certsDB:    certsDB,
-		vip:        vip,
 	}
 }
 

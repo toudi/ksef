@@ -7,6 +7,7 @@ import (
 
 	"ksef/core/upload_session"
 	"ksef/core/yearmonth"
+	sessionTypes "ksef/internal/client/v2/session/types"
 )
 
 // InitializeSession creates a pending session entry for a freshly
@@ -15,26 +16,24 @@ import (
 // status is recorded yet.
 func (fs *FSUploadSessionStorage) InitializeSession(
 	_ context.Context,
-	sessionID string,
-	timestamp time.Time,
-	checksums []string,
+	result *sessionTypes.UploadSessionResult,
 ) error {
-	registry, err := fs.registryFor(yearMonthOf(timestamp))
+	registry, err := fs.registryFor(yearMonthOf(result.Timestamp))
 	if err != nil {
 		return err
 	}
-	if _, found := registry.find(sessionID); found {
-		return fmt.Errorf("%w: %s", upload_session.ErrSessionExists, sessionID)
+	if _, found := registry.find(result.SessionID); found {
+		return fmt.Errorf("%w: %s", upload_session.ErrSessionExists, result.SessionID)
 	}
 
 	entry := &diskSession{
-		Timestamp: timestamp,
-		RefNo:     sessionID,
-		Invoices:  make([]*diskInvoice, 0, len(checksums)),
+		Timestamp: result.Timestamp,
+		RefNo:     result.SessionID,
+		Invoices:  make([]*diskInvoice, 0, len(result.Invoices)),
 	}
-	for _, checksum := range checksums {
+	for _, invoiceInfo := range result.Invoices {
 		entry.Invoices = append(entry.Invoices, &diskInvoice{
-			Checksum: checksum,
+			Checksum: invoiceInfo.Checksum,
 		})
 	}
 	return registry.add(entry)

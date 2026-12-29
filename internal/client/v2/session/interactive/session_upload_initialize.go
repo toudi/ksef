@@ -30,10 +30,9 @@ type uploadSessionResponse struct {
 }
 
 type uploadSession struct {
-	refNo         string
-	uploadUrl     string
-	cipher        *encryption.Cipher
-	seiRefNumbers map[string]string // mapping between local filename and KSeF reference numbers
+	refNo     string
+	uploadUrl string
+	cipher    *encryption.Cipher
 }
 
 func (s *Session) initialize(ctx context.Context, invoiceFormCode ksef.InvoiceFormCode) (*uploadSession, error) {
@@ -81,10 +80,9 @@ func (s *Session) initialize(ctx context.Context, invoiceFormCode ksef.InvoiceFo
 	}
 
 	return &uploadSession{
-		refNo:         resp.ReferenceNumber,
-		cipher:        cipher,
-		uploadUrl:     fmt.Sprintf(endpointSessionUploadInvoice, resp.ReferenceNumber),
-		seiRefNumbers: make(map[string]string),
+		refNo:     resp.ReferenceNumber,
+		cipher:    cipher,
+		uploadUrl: fmt.Sprintf(endpointSessionUploadInvoice, resp.ReferenceNumber),
 	}, nil
 }
 
