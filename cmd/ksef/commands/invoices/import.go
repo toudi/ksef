@@ -2,9 +2,11 @@ package invoices
 
 import (
 	"errors"
+	"path/filepath"
 
 	"ksef/core/invoicedb"
 	invoicesdbconfig "ksef/internal/invoicesdb/config"
+	subjectsettings "ksef/internal/invoicesdb/subject-settings"
 	"ksef/internal/logging"
 	"ksef/internal/resources"
 	"ksef/internal/runtime"
@@ -64,13 +66,32 @@ func importRun(cmd *cobra.Command, args []string) error {
 
 	importConfig := invoicesdbconfig.GetImportConfig(vip)
 
+	// auto-correction settings come from the subject settings
+	// I don't expect anybody actually using that but I do require it..
+	autoCorrection := invoicedb.AutoCorrectionConfig{}
+	if ss, err := subjectsettings.OpenOrCreate(filepath.Join(
+		invoicesdbconfig.GetInvoicesDBConfig(vip).Root,
+		runtime.GetEnvironmentId(vip),
+		nip,
+	)); err == nil && ss.Import != nil {
+		// there's a bit of duplication involved but it's a trade-off. basically I want
+		// core.InvoiceDB to be usable as a library and so it can't use any types from
+		// internal. but at the same time I need the CLI to be usable - hence the
+		// copying.
+		// Once again, I don't actually expect anybody to be using the auto-correction
+		// especially in the library approach..
+		autoCorrection.Enabled = ss.Import.AutoCorrection.Enabled
+		autoCorrection.Scheme = ss.Import.AutoCorrection.Scheme
+	}
+
 	// first do the import part
 	result, err := invoiceDB.ImportInvoiceFromFile(
 		ctx, args[0],
 		invoicedb.ImportConfig{
-			Offline: importConfig.Offline,
-			Confirm: vip.GetBool(flagNameConfirm),
-			InputProcessorConfig: inputprocessors.InputProcessorConfig{
+			Offline:        importConfig.Offline,
+			Confirm:        vip.GetBool(flagNameConfirm),
+			AutoCorrection: autoCorrection,
+			InputProcessor: inputprocessors.InputProcessorConfig{
 				CSV: inputprocessors.CSVConfig{
 					Delimiter:              vip.GetString(cfgKeyCSVDelimiter),
 					EncodingConversionFile: vip.GetString(cfgKeyCSVEncoding),

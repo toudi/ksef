@@ -36,7 +36,7 @@ func addUnsyncedTestInvoice(
 		RefNo:     refNo,
 		IssueDate: issueDate,
 		Checksum:  checksum,
-	})
+	}, nil, false)
 	require.NoError(t, err)
 	require.True(t, created)
 }

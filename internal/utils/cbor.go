@@ -3,16 +3,40 @@ package utils
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/base64"
 	"errors"
+	"io"
 
 	"github.com/fxamacker/cbor/v2"
 )
 
 var (
-	errMarshalling = errors.New("unable to marshall")
-	errCompressing = errors.New("unable to compress")
-	errClosingGZip = errors.New("unable to close gzip writer")
+	errMarshalling        = errors.New("unable to marshall")
+	errCompressing        = errors.New("unable to compress")
+	errClosingGZip        = errors.New("unable to close gzip writer")
+	errDecodingBase64     = errors.New("unable to decode base64 content")
+	errConstructingReader = errors.New("unable to construct gzip reader")
+	errUncompressing      = errors.New("unable to decompress cbor bytes")
 )
+
+// UnmarshallBase64GZippedCBor decodes a string produced by
+// Base64GZippedCBor back into target: base64 -> gunzip -> CBOR.
+func UnmarshallBase64GZippedCBor(encoded string, target any) error {
+	gzipBytes, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return errors.Join(errDecodingBase64, err)
+	}
+	gzipReader, err := gzip.NewReader(bytes.NewReader(gzipBytes))
+	if err != nil {
+		return errors.Join(errConstructingReader, err)
+	}
+	defer gzipReader.Close()
+	cborBytes, err := io.ReadAll(gzipReader)
+	if err != nil {
+		return errors.Join(errUncompressing, err)
+	}
+	return cbor.Unmarshal(cborBytes, target)
+}
 
 func Base64GZippedCBor(input any, width int) (string, error) {
 	// we're going to use cbor, then pass it to gzip

@@ -1,8 +1,9 @@
 package monthly
 
 import (
-	"ksef/internal/utils"
 	"os"
+
+	"ksef/internal/utils"
 )
 
 func (r *Registry) Close() error {
@@ -10,7 +11,7 @@ func (r *Registry) Close() error {
 		return nil
 	}
 
-	r.state.SavedOrdNums = ordNumsToSlice(r.ordNum)
+	r.state.SavedOrdNums = r.ordNums.snapshot()
 
 	if err := os.MkdirAll(r.dir, 0o755); err != nil {
 		return err

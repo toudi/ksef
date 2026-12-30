@@ -11,6 +11,7 @@ func (r *Registry) AddInvoice(invoice *Invoice) error {
 			}
 			existing.Checksum = invoice.Checksum
 			existing.GenerationTime = invoice.GenerationTime
+			existing.Contents = invoice.Contents
 			r.dirty = true
 			return nil
 		}

@@ -3,11 +3,12 @@ package monthly
 import (
 	"encoding/base64"
 	"fmt"
+	"net/url"
+
 	"ksef/core/invoicedb"
 	"ksef/core/invoicedb/invoice"
 	"ksef/core/ksef"
 	"ksef/internal/utils"
-	"net/url"
 )
 
 func (r *Registry) AddReceivedInvoice(
@@ -17,7 +18,7 @@ func (r *Registry) AddReceivedInvoice(
 	qrCodeBaseURL string,
 ) (*invoicedb.StoredInvoice, error) {
 	invoiceType := subjectTypeToInvoiceType[subjectType]
-	ordNum := r.ordNum[invoiceType] + 1
+	ordNum := r.ordNums.next(invoiceType)
 
 	// Received invoices are the ones that are issued "for" `nip`.
 	// The code here generates the verification QRCode and, frankly, that is
@@ -49,8 +50,7 @@ func (r *Registry) AddReceivedInvoice(
 	}
 
 	r.state.Invoices = append(r.state.Invoices, invoice)
-	r.ordNum[invoiceType] = ordNum
-	r.checksumIndex[invoice.Checksum] = len(r.state.Invoices) - 1
+	r.checksumIndex.add(invoice)
 	r.dirty = true
 
 	return &invoicedb.StoredInvoice{

@@ -1,8 +1,9 @@
 package monthly_test
 
 import (
-	"ksef/core/invoicedb/fs/metadata/registry/monthly"
 	"testing"
+
+	"ksef/core/invoicedb/fs/metadata/registry/monthly"
 
 	"github.com/stretchr/testify/require"
 )

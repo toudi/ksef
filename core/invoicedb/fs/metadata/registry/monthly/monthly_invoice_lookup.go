@@ -2,6 +2,20 @@ package monthly
 
 import "ksef/core/invoicedb"
 
+func (r *Registry) ContainsHash(checksum string) bool {
+	_, ok := r.checksumIndex.lookup(checksum)
+	return ok
+}
+
+// GetInvoiceByChecksum returns the invoice with the given checksum,
+// or nil if it does not exist.
+func (r *Registry) GetInvoiceByChecksum(checksum string) *Invoice {
+	if invoice, ok := r.checksumIndex.lookup(checksum); ok {
+		return invoice
+	}
+	return nil
+}
+
 func (r *Registry) GetInvoice(filter func(i *Invoice) bool) (*Invoice, error) {
 	for _, invoice := range r.state.Invoices {
 		if filter(invoice) {

@@ -6,12 +6,12 @@ import "ksef/core/invoicedb"
 // checksum and marks the registry dirty so the change is persisted on Close.
 // If no invoice carries the checksum, returns invoicedb.ErrNotFound.
 func (r *Registry) UpdateInvoiceByChecksum(checksum string, modify func(*Invoice) error) error {
-	index, exists := r.checksumIndex[checksum]
-	if !exists || index < 0 || index >= len(r.state.Invoices) {
+	invoice, ok := r.checksumIndex.lookup(checksum)
+	if !ok {
 		return invoicedb.ErrNotFound
 	}
 
-	if err := modify(r.state.Invoices[index]); err != nil {
+	if err := modify(invoice); err != nil {
 		return err
 	}
 

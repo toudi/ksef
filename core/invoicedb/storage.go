@@ -8,6 +8,8 @@ import (
 	"ksef/core/invoicedb/invoice"
 	"ksef/core/ksef"
 	"ksef/core/yearmonth"
+	internalinvoice "ksef/internal/invoice"
+	seiconverter "ksef/internal/sei"
 )
 
 type InvoiceFormat string
@@ -92,6 +94,15 @@ type InvoiceMetadata struct {
 	// storage - the storage never generates QR codes itself.
 	Checksum string
 	QRCodes  invoice.InvoiceQRCodes
+	// GenerationTime is the generation time the rendered document was
+	// produced with. The annual registry records it so a re-import can
+	// re-render with the same timestamp and compare checksums.
+	GenerationTime time.Time
+	// Offline marks the invoice as generated in offline mode.
+	Offline bool
+	// CorrectionOf is the ref no of the original invoice when this record
+	// is a generated correction; empty for ordinary issued invoices.
+	CorrectionOf string
 }
 
 // UploadResult describes the outcome of an upload attempt for a single
@@ -147,9 +158,30 @@ type InvoiceMetadataStorage interface {
 	// the Invoice with this particular content was already imported on some previous sessions.
 	// This is nothing out of the ordinary - for instance - when you're importing a large batch of invoices from a single
 	// source file that has an append-only structure then the vast majority of the invoices would already be in the database.
-	AddIssuedInvoice(ctx context.Context, meta InvoiceMetadata) (invoice *StoredInvoice, created bool, err error)
+	// When meta.CorrectionOf is set, the record is a generated correction
+	// linked to the original invoice in the annual registry. When
+	// autoCorrectionEnabled is true, invoiceData's contents are recorded
+	// in the annual registry so that automatic corrections can be
+	// generated against it later.
+	AddIssuedInvoice(ctx context.Context, meta InvoiceMetadata, invoiceData *internalinvoice.Invoice, autoCorrectionEnabled bool) (*StoredInvoice, bool, error)
 
 	Close(ctx context.Context) error
+}
+
+// CorrectionHandler is implemented by metadata storages that support
+// automatic correction issuing. GenerateCorrectionInvoice inspects the
+// incoming invoice against the stored original and, when the content
+// changed, generates a correction invoice and returns it together
+// with the rendered XML document. It returns a nil invoice when the
+// incoming invoice is unchanged (a no-op). The caller stores the
+// returned correction as an issued invoice.
+type CorrectionHandler interface {
+	GenerateCorrectionInvoice(
+		ctx context.Context,
+		p *seiconverter.ParsedInvoice,
+		original *StoredInvoice,
+		autoCorrection AutoCorrectionConfig,
+	) (*internalinvoice.Invoice, []byte, error)
 }
 
 // InvoiceStorage is responsible for storing invoice data files (XML files)

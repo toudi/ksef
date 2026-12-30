@@ -1,9 +1,6 @@
 package config
 
 import (
-	"ksef/core/client"
-	uploaderconfig "ksef/internal/invoicesdb/uploader/config"
-
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
@@ -14,8 +11,7 @@ const (
 )
 
 type UploadConfig struct {
-	Enabled        bool
-	UploaderConfig client.UploadConfig
+	Enabled bool
 }
 
 type ImportConfig struct {
@@ -31,8 +27,7 @@ func ImportFlags(flagSet *pflag.FlagSet) {
 func GetImportConfig(vip *viper.Viper) ImportConfig {
 	return ImportConfig{
 		Upload: UploadConfig{
-			Enabled:        vip.GetBool(cfgKeyAutoUpload),
-			UploaderConfig: uploaderconfig.GetUploaderConfig(vip),
+			Enabled: vip.GetBool(cfgKeyAutoUpload),
 		},
 		Offline: vip.GetBool(cfgKeyOffline),
 	}

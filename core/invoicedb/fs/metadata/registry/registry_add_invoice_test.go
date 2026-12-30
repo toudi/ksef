@@ -28,7 +28,7 @@ func TestAddIssuedInvoiceLookup(t *testing.T) {
 		Checksum:  checksum,
 		QRCodes:   invoice.InvoiceQRCodes{Invoice: "https://demo.example.com/invoice/1234567890/15-04-2026/abc"},
 	}
-	stored, created, err := reg.AddIssuedInvoice(meta)
+	stored, created, err := reg.AddIssuedInvoice(meta, nil, false)
 	require.NoError(t, err)
 	require.True(t, created)
 	require.Equal(t, "FV/2026/04/00042", stored.Invoice.RefNo)
@@ -48,7 +48,7 @@ func TestAddIssuedInvoiceLookup(t *testing.T) {
 	require.Equal(t, stored.ID, byChecksum.ID)
 
 	// adding the same content again must be a no-op
-	_, created, err = reg.AddIssuedInvoice(meta)
+	_, created, err = reg.AddIssuedInvoice(meta, nil, false)
 	require.NoError(t, err)
 	require.False(t, created)
 

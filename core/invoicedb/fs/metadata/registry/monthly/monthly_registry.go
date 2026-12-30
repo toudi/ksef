@@ -1,9 +1,10 @@
 package monthly
 
 import (
+	"time"
+
 	"ksef/core/ksef"
 	"ksef/internal/invoicesdb/shared"
-	"time"
 )
 
 type InvoiceType uint8

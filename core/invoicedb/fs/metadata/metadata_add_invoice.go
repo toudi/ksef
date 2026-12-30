@@ -5,6 +5,7 @@ import (
 
 	"ksef/core/invoicedb"
 	"ksef/core/ksef"
+	internalinvoice "ksef/internal/invoice"
 )
 
 func (fs *FSInvoiceMetadataStorage) AddReceivedInvoice(
@@ -24,6 +25,8 @@ func (fs *FSInvoiceMetadataStorage) AddReceivedInvoice(
 func (fs *FSInvoiceMetadataStorage) AddIssuedInvoice(
 	ctx context.Context,
 	meta invoicedb.InvoiceMetadata,
+	invoice *internalinvoice.Invoice,
+	autoCorrectionEnabled bool,
 ) (*invoicedb.StoredInvoice, bool, error) {
 	// derive the year-month from the issue date - that's when the invoice
 	// belongs to, not when the import happened
@@ -37,5 +40,5 @@ func (fs *FSInvoiceMetadataStorage) AddIssuedInvoice(
 		return nil, false, err
 	}
 
-	return invoiceRegistry.AddIssuedInvoice(meta)
+	return invoiceRegistry.AddIssuedInvoice(meta, invoice, autoCorrectionEnabled)
 }

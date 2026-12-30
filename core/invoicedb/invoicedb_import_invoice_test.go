@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -23,6 +24,7 @@ import (
 	"ksef/core/upload_session"
 	"ksef/internal/client/v2/session/status"
 	sessionTypes "ksef/internal/client/v2/session/types"
+	internalinvoice "ksef/internal/invoice"
 	inputprocessors "ksef/internal/sei/input_processors"
 )
 
@@ -42,6 +44,8 @@ type fakeStoredInvoice struct {
 func (f *fakeMetadataStorage) AddIssuedInvoice(
 	_ context.Context,
 	meta InvoiceMetadata,
+	_ *internalinvoice.Invoice,
+	_ bool,
 ) (*StoredInvoice, bool, error) {
 	yearMonth := YearMonth{
 		Year:  meta.IssueDate.Year(),
@@ -50,6 +54,20 @@ func (f *fakeMetadataStorage) AddIssuedInvoice(
 	for _, entry := range f.entries {
 		if entry.yearMonth == yearMonth && entry.meta.Checksum == meta.Checksum {
 			return entry.stored, false, nil
+		}
+	}
+
+	// an invoice with the same ref no may be overwritten only if it was
+	// not pushed to KSeF yet
+	for _, entry := range f.entries {
+		if entry.yearMonth == yearMonth && entry.meta.RefNo == meta.RefNo &&
+			meta.CorrectionOf == "" {
+			if entry.stored.Invoice.KSeFRefNo != "" {
+				return nil, false, errors.New("cannot overwrite invoice as it was already sent to KSeF")
+			}
+			entry.meta = meta
+			entry.stored.Invoice.Checksum = meta.Checksum
+			return entry.stored, true, nil
 		}
 	}
 
@@ -386,6 +404,7 @@ func (f *fakeDataStorage) Close(_ context.Context) error { return nil }
 type testYAMLInvoice struct {
 	refNo string
 	date  string // P_1 / P_6, "2006-01-02"
+	price string // unit-price-net; empty defaults to "123"
 }
 
 // testYAML builds a multi-invoice YAML source with a shared Podmiot1.
@@ -410,6 +429,10 @@ func testYAML(invoices []testYAMLInvoice) string {
 invoices:
 `)
 	for _, inv := range invoices {
+		price := inv.price
+		if price == "" {
+			price = "123"
+		}
 		fmt.Fprintf(&b, `  - Faktura:
       Podmiot2:
         DaneIdentyfikacyjne:
@@ -442,9 +465,9 @@ invoices:
               item: Test item
               units: szt
               quantity: 1
-              unit-price-net: 123
+              unit-price-net: %s
               vat-rate: 23
-`, inv.date, inv.refNo, inv.date)
+`, inv.date, inv.refNo, inv.date, price)
 	}
 	return b.String()
 }
@@ -459,7 +482,7 @@ func writeTestSource(t *testing.T, name, content string) string {
 func importConfig(confirm bool) ImportConfig {
 	return ImportConfig{
 		Confirm: confirm,
-		InputProcessorConfig: inputprocessors.InputProcessorConfig{
+		InputProcessor: inputprocessors.InputProcessorConfig{
 			Generator: "fa-3_1.0",
 		},
 	}
@@ -575,7 +598,7 @@ func TestImportInvoiceFromFile(t *testing.T) {
 		require.Len(t, data.stored, 1)
 	})
 
-	t.Run("duplicate in a different month is not stored", func(t *testing.T) {
+	t.Run("re-import in a different month stores a new monthly entry", func(t *testing.T) {
 		db, meta, data := newTestInvoiceDB(t)
 
 		// seed an existing invoice with the same ref no, issued last month
@@ -587,6 +610,8 @@ func TestImportInvoiceFromFile(t *testing.T) {
 				IssueDate: previousMonth,
 				Checksum:  "seeded-checksum",
 			},
+			nil,
+			false,
 		)
 		require.NoError(t, err)
 		require.True(t, created)
@@ -602,8 +627,11 @@ func TestImportInvoiceFromFile(t *testing.T) {
 		)
 		require.NoError(t, err)
 		require.Equal(t, uint(1), result.NumProcessed)
-		require.Equal(t, uint(0), result.NumStored)
-		require.Len(t, data.stored, 0)
+		require.Equal(t, uint(1), result.NumStored)
+		require.Len(t, data.stored, 1)
+		// the monthly registries are per-month: the re-import lands in
+		// the current month alongside the seeded previous-month entry
+		require.Len(t, meta.entries, 2)
 	})
 
 	t.Run("multi-invoice source aggregates counts", func(t *testing.T) {
@@ -679,6 +707,43 @@ func TestImportInvoiceFromFile(t *testing.T) {
 			importConfig(true),
 		)
 		require.ErrorIs(t, err, errKSeFGatewayNotConfigured)
+	})
+
+	autoCorrectionConfig := func(confirm bool, enabled bool) ImportConfig {
+		cfg := importConfig(confirm)
+		cfg.AutoCorrection = AutoCorrectionConfig{
+			Enabled: enabled,
+			Scheme:  "KOR/{count}/{year}",
+		}
+		return cfg
+	}
+
+	t.Run("re-import of an unsubmitted invoice replaces it", func(t *testing.T) {
+		db, meta, _ := newTestInvoiceDB(t)
+		path := writeTestSource(t, "invoices.yaml", testYAML([]testYAMLInvoice{
+			{refNo: "FV 00/11/33", date: today},
+		}))
+
+		result, err := db.ImportInvoiceFromFile(
+			context.Background(),
+			path,
+			autoCorrectionConfig(true, true),
+		)
+		require.NoError(t, err)
+		require.Equal(t, uint(1), result.NumStored)
+
+		changedPath := writeTestSource(t, "invoices-changed.yaml", testYAML([]testYAMLInvoice{
+			{refNo: "FV 00/11/33", date: today, price: "124"},
+		}))
+		result, err = db.ImportInvoiceFromFile(
+			context.Background(),
+			changedPath,
+			autoCorrectionConfig(true, true),
+		)
+		require.NoError(t, err)
+		require.Equal(t, uint(1), result.NumStored)
+		// replaced in place, not appended
+		require.Len(t, meta.entries, 1)
 	})
 }
 

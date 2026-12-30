@@ -2,11 +2,12 @@ package monthly
 
 import (
 	"fmt"
-	"ksef/core/invoicedb"
-	"ksef/internal/utils"
 	"os"
 	"path/filepath"
 	"strconv"
+
+	"ksef/core/invoicedb"
+	"ksef/internal/utils"
 )
 
 const registryName = "registry.yaml"
@@ -16,10 +17,10 @@ type Registry struct {
 	dir       string
 	yearMonth invoicedb.YearMonth
 
-	state  *state
-	ordNum map[InvoiceType]int
+	state   *state
+	ordNums ordNums
 
-	checksumIndex map[string]int
+	checksumIndex checksumIndex
 	dirty         bool
 }
 
@@ -28,13 +29,13 @@ func Open(root string, yearMonth invoicedb.YearMonth) (*Registry, error) {
 	dbFileName := filepath.Join(dir, registryName)
 
 	registry := &Registry{
-		dbfile:        dbFileName,
-		dir:           dir,
-		yearMonth:     yearMonth,
-		state:         &state{},
-		ordNum:        make(map[InvoiceType]int),
-		checksumIndex: make(map[string]int),
+		dbfile:    dbFileName,
+		dir:       dir,
+		yearMonth: yearMonth,
+		state:     &state{},
 	}
+	registry.checksumIndex = newChecksumIndex(registry.state)
+	registry.ordNums = newOrdNums()
 
 	dbFile, err := os.Open(dbFileName)
 	if err != nil {
@@ -51,16 +52,16 @@ func Open(root string, yearMonth invoicedb.YearMonth) (*Registry, error) {
 
 	savedOrdNums := len(registry.state.SavedOrdNums) > 0
 
-	for index, invoice := range registry.state.Invoices {
-		registry.checksumIndex[invoice.Checksum] = index
-		if !savedOrdNums {
-			registry.ordNum[invoice.Type]++
-			invoice.OrdNum = registry.ordNum[invoice.Type]
+	registry.checksumIndex.rebuild()
+
+	if !savedOrdNums {
+		for _, invoice := range registry.state.Invoices {
+			invoice.OrdNum = registry.ordNums.next(invoice.Type)
 		}
 	}
 
 	if savedOrdNums {
-		registry.ordNum = registry.state.SavedOrdNums.ToMap()
+		registry.ordNums.restore(registry.state.SavedOrdNums)
 	}
 
 	return registry, nil

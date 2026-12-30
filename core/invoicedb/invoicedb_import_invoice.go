@@ -7,12 +7,9 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"time"
 
-	"ksef/core/certsdb"
 	"ksef/core/invoicedb/invoice"
-	"ksef/core/invoicedb/invoice/checksum"
-	"ksef/core/invoicedb/invoice/qrcode"
+	internalinvoice "ksef/internal/invoice"
 	"ksef/internal/logging"
 	"ksef/internal/parser/sei"
 	seiconverter "ksef/internal/sei"
@@ -67,7 +64,7 @@ func (i *InvoiceDB) importXMLInvoiceFromFile(ctx context.Context, srcFile string
 		RefNo:     xmlInvoice.Metadata.InvoiceNumber,
 		IssueDate: xmlInvoice.Metadata.IssuedTime,
 		Checksum:  xmlInvoice.Checksum.ToHex(),
-	}, xmlInvoice.Content); err != nil {
+	}, xmlInvoice.Content, nil, false); err != nil {
 		return nil, err
 	}
 	return result, nil
@@ -103,14 +100,14 @@ func (i *InvoiceDB) importInvoicesFromFile(
 		if i.ksefGateway == nil || i.ksefGateway.QRCodeBaseURL == "" {
 			return nil, errKSeFGatewayNotConfigured
 		}
-		handler = i.importInvoiceReadyFunc(ctx, result, config.Offline)
+		handler = i.importInvoiceReadyFunc(ctx, result, config)
 	} else {
 		logging.SeiLogger.Info("nie wybrano flagi --confirm - żadne dane nie zostaną zapisane na dysku")
 		handler = dummyImportInvoiceReadyFunc
 	}
 
 	converter, err := seiconverter.SEI_Init(
-		config.InputProcessorConfig,
+		config.InputProcessor,
 		seiconverter.WithInvoiceReadyFunc(handler),
 	)
 	if err != nil {
@@ -124,95 +121,23 @@ func (i *InvoiceDB) importInvoicesFromFile(
 	return result, nil
 }
 
-// importInvoiceReadyFunc returns the ready handler used when the import is
-// confirmed: each parsed invoice is deduplicated, rendered, checksummed and
-// stored, and the outcome is accumulated in result. Every invocation of the
-// handler counts as processed; only a successful AddIssuedInvoice + Store
-// counts as stored.
-func (i *InvoiceDB) importInvoiceReadyFunc(
-	ctx context.Context,
-	result *ImportResult,
-	forceOfflineMode bool,
-) func(*seiconverter.ParsedInvoice) error {
-	return func(p *seiconverter.ParsedInvoice) error {
-		result.NumProcessed++
-
-		// dedupe by reference number first: if the invoice is already
-		// in the metadata storage, skip it without re-rendering. The
-		// checksum of a freshly rendered invoice depends on the
-		// generation timestamp, so it cannot be trusted for this check.
-		if existing, err := i.GetInvoiceByRefNo(
-			ctx,
-			p.Invoice.Number,
-		); err == nil && existing != nil {
-			return nil
-		} else if err != nil && !errors.Is(err, ErrNotFound) {
-			return err
-		}
-
-		var content bytes.Buffer
-		if err := p.ToXML(time.Time{}, &content); err != nil {
-			return err
-		}
-
-		checksumValue := checksum.Sum256(content.Bytes())
-		meta := InvoiceMetadata{
-			RefNo:     p.Invoice.Number,
-			IssueDate: p.Invoice.Issued,
-			Checksum:  checksumValue.ToHex(),
-		}
-		// Attach the invoice verification QR code from the gateway base
-		// URL. The gateway config is guaranteed by importInvoicesFromFile
-		// before the converter runs.
-		meta.QRCodes.Invoice = qrcode.GenerateInvoiceQRCode(
-			i.ksefGateway.QRCodeBaseURL,
-			p.Invoice.Issuer.NIP,
-			p.Invoice.Issued,
-			checksumValue,
-		)
-
-		// An invoice is marked offline either when the --offline flag is given, or
-		// when the invoice itself qualifies (source flag, or issued
-		// before the start of the current day). Offline invoices also
-		// get an offline QR code, signed with the offline certificate.
-		offlineMode := forceOfflineMode || p.Invoice.ShouldUseOfflineMode()
-		if offlineMode {
-			if i.certsDB == nil {
-				return errCertsDBNotConfigured
-			}
-			offlineQRCode, err := qrcode.GenerateOfflineQRCode(
-				ctx,
-				i.certsDB,
-				i.ksefGateway.QRCodeBaseURL,
-				p.Invoice.Issuer.NIP,
-				checksumValue,
-			)
-			if err != nil {
-				if errors.Is(err, certsdb.ErrCertificateNotFound) || errors.Is(err, certsdb.ErrAmbiguousCertificate) {
-					return errors.Join(errUnableToGetOfflineCertificate, err)
-				}
-				return errors.Join(errUnableToGenerateOfflineQRCode, err)
-			}
-			meta.QRCodes.Offline = offlineQRCode
-		}
-
-		return i.importRenderedInvoice(ctx, result, meta, content.Bytes())
-	}
-}
-
 // importRenderedInvoice stores a rendered invoice (already parsed, or
 // converted to XML by the SEI stack) in the metadata and data storage.
 // The caller counts the invoice as processed before calling; this function
 // counts it as stored only when the metadata storage actually creates a
 // new entry (created == false means identical content is already stored,
-// and its XML file is already on disk).
+// and its XML file is already on disk). When autoCorrectionEnabled is
+// true, invoiceData's contents are recorded in the annual registry so
+// that automatic corrections can be generated against it later.
 func (i *InvoiceDB) importRenderedInvoice(
 	ctx context.Context,
 	result *ImportResult,
 	meta InvoiceMetadata,
 	content []byte,
+	invoiceData *internalinvoice.Invoice,
+	autoCorrectionEnabled bool,
 ) error {
-	stored, created, err := i.metadataStorage.AddIssuedInvoice(ctx, meta)
+	stored, created, err := i.metadataStorage.AddIssuedInvoice(ctx, meta, invoiceData, autoCorrectionEnabled)
 	if err != nil {
 		return err
 	}
@@ -224,7 +149,7 @@ func (i *InvoiceDB) importRenderedInvoice(
 		ctx,
 		bytes.NewReader(content),
 		stored.StorageId(invoice.InvoiceFileXML),
-		false,
+		true,
 	); err != nil {
 		return err
 	}

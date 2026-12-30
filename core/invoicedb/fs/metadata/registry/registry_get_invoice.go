@@ -2,6 +2,7 @@ package registry
 
 import (
 	"ksef/core/invoicedb"
+	"ksef/core/invoicedb/fs/metadata/registry/annual"
 	"ksef/core/invoicedb/fs/metadata/registry/monthly"
 )
 
@@ -19,15 +20,20 @@ func (fs *FSInvoiceRegistry) GetInvoiceByRefNo(
 	return fs.toStoredInvoice(monthlyInvoice), nil
 }
 
+// GetAnnualRegistryInvoiceByRefNo returns the annual-registry record for the
+// issued invoice with the given ref no, or nil when the invoice is
+// unknown to the annual registry. (Distinct from GetInvoiceByRefNo,
+// which returns the full stored invoice.)
+func (fs *FSInvoiceRegistry) GetAnnualRegistryInvoiceByRefNo(
+	refNo string,
+) *annual.Invoice {
+	return fs.annualRegistry.GetInvoiceByRefNo(refNo)
+}
+
 func (fs *FSInvoiceRegistry) GetInvoiceByChecksum(
 	checksum string,
 ) (*invoicedb.StoredInvoice, error) {
-	monthlyInvoice, err := fs.monthlyRegistry.GetInvoice(func(i *monthly.Invoice) bool {
-		return i.Checksum == checksum
-	})
-	if err != nil {
-		return nil, err
-	}
+	monthlyInvoice := fs.monthlyRegistry.GetInvoiceByChecksum(checksum)
 	if monthlyInvoice == nil {
 		return nil, invoicedb.ErrNotFound
 	}
@@ -55,32 +61,4 @@ func (fs *FSInvoiceRegistry) getInvoiceByRefNo(refNo string) (*monthly.Invoice, 
 			return i.Type == monthly.InvoiceTypeIssued && i.RefNo == refNo
 		},
 	)
-}
-
-// correctionsFor returns the corrections recorded in the annual registry for
-// the given stored invoice. Returns nil when the invoice is unknown to the
-// annual registry (e.g. received invoices).
-func (fs *FSInvoiceRegistry) correctionsFor(stored *invoicedb.StoredInvoice) []invoicedb.Correction {
-	if stored == nil || stored.Invoice == nil {
-		return nil
-	}
-
-	annualInvoice := fs.annualRegistry.GetInvoiceByChecksum(stored.Invoice.Checksum)
-	if annualInvoice == nil {
-		annualInvoice = fs.annualRegistry.GetInvoiceByRefNo(stored.Invoice.RefNo)
-	}
-	if annualInvoice == nil || len(annualInvoice.Corrections) == 0 {
-		return nil
-	}
-
-	corrections := make([]invoicedb.Correction, 0, len(annualInvoice.Corrections))
-	for _, correction := range annualInvoice.Corrections {
-		corrections = append(corrections, invoicedb.Correction{
-			RefNo:          correction.RefNo,
-			KSeFRefNo:      correction.KSeFRefNo,
-			Checksum:       correction.Checksum,
-			GenerationTime: correction.GenerationTime,
-		})
-	}
-	return corrections
 }
