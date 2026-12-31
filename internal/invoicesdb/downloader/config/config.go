@@ -3,12 +3,13 @@ package config
 import (
 	"errors"
 	"fmt"
+	"time"
+
 	"ksef/cmd/ksef/flags"
 	"ksef/core/downloader"
 	"ksef/core/ksef"
 	"ksef/internal/runtime"
 	"ksef/internal/utils"
-	"time"
 
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -59,7 +60,7 @@ func DownloaderFlags(flagSet *pflag.FlagSet, prefix string) {
 	})
 	flagSet.Bool(prefixedFlag(prefix, flagPDF), false, "generuj PDF dla pobranych faktur")
 	flagSet.BoolP(prefixedFlag(prefix, flagIncremental), "i", false, "pobieranie przyrostowe")
-	flagSet.String(prefixedFlag(prefix, flagStartDate), "", fmt.Sprintf("data początkowa (domyślnie: %s)", firstDayOfMonth.Format("2006-01-02")))
+	flagSet.String(prefixedFlag(prefix, flagStartDate), "", fmt.Sprintf("data początkowa (domyślnie: %s)", firstDayOfMonth.Format(time.DateOnly)))
 	flagSet.String(prefixedFlag(prefix, flagEndDate), "", "data końcowa")
 	flagSet.IntP(prefixedFlag(prefix, flagPageSize), "", 50, "liczba faktur na stronę odpowiedzi")
 	flagSet.Var(flags.StringChoice([]string{

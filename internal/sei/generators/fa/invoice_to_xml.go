@@ -34,7 +34,7 @@ func (fg *FAGenerator) InvoiceToXMLTree(invoice *invoice.Invoice) (*xml.Node, er
 	root.SetValuesFromMap(invoice.Attributes)
 
 	if !invoice.Issued.IsZero() {
-		root.SetValue("Faktura.Fa.P_1", invoice.Issued.Format("2006-01-02"))
+		root.SetValue("Faktura.Fa.P_1", invoice.Issued.Format(time.DateOnly))
 	}
 	if invoice.Number != "" {
 		root.SetValue("Faktura.Fa.P_2", invoice.Number)

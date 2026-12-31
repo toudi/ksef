@@ -54,7 +54,7 @@ func (fg *FAGenerator) LineHandler(
 
 	if strings.ToLower(section) == invoiceHeaderSection {
 		inv.Number = data["P_2"]
-		inv.Issued, err = time.Parse("2006-01-02", data["P_1"])
+		inv.Issued, err = time.Parse(time.DateOnly, data["P_1"])
 		if err != nil {
 			return err
 		}

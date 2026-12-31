@@ -120,6 +120,90 @@ func TestStartOfMonth(t *testing.T) {
 	}
 }
 
+func TestTimeAtPreviousMonth(t *testing.T) {
+	type testCase struct {
+		name     string
+		input    time.Time
+		expected time.Time
+	}
+
+	for _, test := range []testCase{
+		{
+			name:     "mid-month day preserved",
+			input:    time.Date(2026, 4, 15, 10, 30, 0, 0, time.UTC),
+			expected: time.Date(2026, 3, 15, 10, 30, 0, 0, time.UTC),
+		},
+		{
+			name:     "31st clamps to last day of previous month",
+			input:    time.Date(2026, 12, 31, 1, 6, 48, 0, time.UTC),
+			expected: time.Date(2026, 11, 30, 1, 6, 48, 0, time.UTC),
+		},
+		{
+			name:     "Mar 31 clamps to Feb 28 in a non-leap year",
+			input:    time.Date(2026, 3, 31, 12, 0, 0, 0, time.UTC),
+			expected: time.Date(2026, 2, 28, 12, 0, 0, 0, time.UTC),
+		},
+		{
+			name:     "Mar 31 clamps to Feb 29 in a leap year",
+			input:    time.Date(2024, 3, 31, 12, 0, 0, 0, time.UTC),
+			expected: time.Date(2024, 2, 29, 12, 0, 0, 0, time.UTC),
+		},
+		{
+			name:     "January wraps to December of the previous year",
+			input:    time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC),
+			expected: time.Date(2025, 12, 15, 0, 0, 0, 0, time.UTC),
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			require.Equal(t, test.expected, utils.TimeAtPreviousMonth(test.input))
+		})
+	}
+}
+
+func TestTimeMonthsAgo(t *testing.T) {
+	type testCase struct {
+		name     string
+		input    time.Time
+		months   int
+		expected time.Time
+	}
+
+	for _, test := range []testCase{
+		{
+			name:     "zero months returns the input unchanged",
+			input:    time.Date(2026, 12, 31, 1, 6, 48, 0, time.UTC),
+			months:   0,
+			expected: time.Date(2026, 12, 31, 1, 6, 48, 0, time.UTC),
+		},
+		{
+			name:     "one month matches TimeAtPreviousMonth",
+			input:    time.Date(2026, 12, 31, 1, 6, 48, 0, time.UTC),
+			months:   1,
+			expected: time.Date(2026, 11, 30, 1, 6, 48, 0, time.UTC),
+		},
+		{
+			name:     "three months clamps once and keeps the clamped day",
+			input:    time.Date(2026, 12, 31, 1, 6, 48, 0, time.UTC),
+			months:   3,
+			expected: time.Date(2026, 9, 30, 1, 6, 48, 0, time.UTC),
+		},
+		{
+			name:     "mid-month day preserved across several months",
+			input:    time.Date(2026, 4, 15, 10, 30, 0, 0, time.UTC),
+			months:   2,
+			expected: time.Date(2026, 2, 15, 10, 30, 0, 0, time.UTC),
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			require.Equal(t, test.expected, utils.TimeMonthsAgo(test.input, test.months))
+		})
+	}
+}
+
 func TestEndOfMonth(t *testing.T) {
 	warsawTime, _ := time.LoadLocation("Europe/Warsaw")
 

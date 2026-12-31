@@ -2,12 +2,14 @@ package jpk
 
 import (
 	"errors"
+	"strconv"
+	"time"
+
 	"ksef/cmd/ksef/flags"
 	"ksef/internal/invoicesdb/jpk"
 	"ksef/internal/invoicesdb/jpk/constants"
 	"ksef/internal/runtime"
-	"strconv"
-	"time"
+	"ksef/internal/utils"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -44,7 +46,7 @@ func generateJPK(cmd *cobra.Command, args []string) error {
 	if err := runtime.CheckNIPIsSet(vip); err != nil {
 		return err
 	}
-	var month time.Time = time.Now().Local().AddDate(0, -1, 0)
+	var month time.Time = utils.TimeAtPreviousMonth(time.Now().Local())
 	if len(args) > 0 {
 		yearNum, err := strconv.Atoi(args[0])
 		if err != nil {

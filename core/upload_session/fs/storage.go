@@ -59,9 +59,7 @@ func (fs *FSUploadSessionStorage) registryFor(
 // recentMonths returns the current and the previous month - the window
 // every storage operation works on.
 func recentMonths(now time.Time) []yearmonth.YearMonth {
-	// truncate `now` to first day of month so that we don't jump over the months
-	now = utils.StartOfMonth(now)
-	prevMonth := now.AddDate(0, 0, -1)
+	prevMonth := utils.TimeAtPreviousMonth(now)
 	return []yearmonth.YearMonth{
 		{Year: now.Year(), Month: int(now.Month())},
 		{Year: prevMonth.Year(), Month: int(prevMonth.Month())},

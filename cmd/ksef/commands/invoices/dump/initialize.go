@@ -2,10 +2,12 @@ package dump
 
 import (
 	"fmt"
-	"ksef/internal/invoicesdb/annotations"
-	monthlyregistry "ksef/internal/invoicesdb/monthly-registry"
 	"strconv"
 	"time"
+
+	"ksef/internal/invoicesdb/annotations"
+	monthlyregistry "ksef/internal/invoicesdb/monthly-registry"
+	"ksef/internal/utils"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -28,7 +30,7 @@ func initializeDump(cmd *cobra.Command, args []string) error {
 
 	vip := viper.GetViper()
 
-	var month time.Time = time.Now().Local().AddDate(0, -1, 0)
+	var month time.Time = utils.TimeAtPreviousMonth(time.Now().Local())
 	if len(args) > 0 {
 		yearNum, err := strconv.Atoi(args[0])
 		if err != nil {

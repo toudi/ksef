@@ -26,6 +26,7 @@ import (
 	sessionTypes "ksef/internal/client/v2/session/types"
 	internalinvoice "ksef/internal/invoice"
 	inputprocessors "ksef/internal/sei/input_processors"
+	"ksef/internal/utils"
 )
 
 // fakeMetadataStorage is an in-memory InvoiceMetadataStorage. AddIssuedInvoice
@@ -203,8 +204,8 @@ func (f *fakeUploadSessionStorage) UpdateSessionStatus(
 	for _, yearMonth := range []YearMonth{
 		{Year: time.Now().Year(), Month: int(time.Now().Month())},
 		{
-			Year:  time.Now().AddDate(0, -1, 0).Year(),
-			Month: int(time.Now().AddDate(0, -1, 0).Month()),
+			Year:  utils.TimeAtPreviousMonth(time.Now()).Year(),
+			Month: int(utils.TimeAtPreviousMonth(time.Now()).Month()),
 		},
 	} {
 		sessions := f.sessions[yearMonth]
@@ -262,8 +263,8 @@ func (f *fakeUploadSessionStorage) Sessions(
 	for _, yearMonth := range []YearMonth{
 		{Year: time.Now().Year(), Month: int(time.Now().Month())},
 		{
-			Year:  time.Now().AddDate(0, -1, 0).Year(),
-			Month: int(time.Now().AddDate(0, -1, 0).Month()),
+			Year:  utils.TimeAtPreviousMonth(time.Now()).Year(),
+			Month: int(utils.TimeAtPreviousMonth(time.Now()).Month()),
 		},
 	} {
 		sessions = append(sessions, f.sessions[yearMonth]...)
@@ -278,8 +279,8 @@ func (f *fakeUploadSessionStorage) Delete(
 	for _, yearMonth := range []YearMonth{
 		{Year: time.Now().Year(), Month: int(time.Now().Month())},
 		{
-			Year:  time.Now().AddDate(0, -1, 0).Year(),
-			Month: int(time.Now().AddDate(0, -1, 0).Month()),
+			Year:  utils.TimeAtPreviousMonth(time.Now()).Year(),
+			Month: int(utils.TimeAtPreviousMonth(time.Now()).Month()),
 		},
 	} {
 		sessions := f.sessions[yearMonth]
@@ -300,8 +301,8 @@ func (f *fakeUploadSessionStorage) FetchPendingInvoices(
 	for _, yearMonth := range []YearMonth{
 		{Year: time.Now().Year(), Month: int(time.Now().Month())},
 		{
-			Year:  time.Now().AddDate(0, -1, 0).Year(),
-			Month: int(time.Now().AddDate(0, -1, 0).Month()),
+			Year:  utils.TimeAtPreviousMonth(time.Now()).Year(),
+			Month: int(utils.TimeAtPreviousMonth(time.Now()).Month()),
 		},
 	} {
 		for _, uploadSession := range f.sessions[yearMonth] {
@@ -403,7 +404,7 @@ func (f *fakeDataStorage) Close(_ context.Context) error { return nil }
 // testYAMLInvoice describes one invoice in a generated YAML source.
 type testYAMLInvoice struct {
 	refNo string
-	date  string // P_1 / P_6, "2006-01-02"
+	date  string // P_1 / P_6, time.DateOnly
 	price string // unit-price-net; empty defaults to "123"
 }
 
@@ -512,8 +513,8 @@ func newTestInvoiceDB(
 }
 
 func TestImportInvoiceFromFile(t *testing.T) {
-	today := time.Now().Format("2006-01-02")
-	yesterday := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
+	today := time.Now().Format(time.DateOnly)
+	yesterday := time.Now().AddDate(0, 0, -1).Format(time.DateOnly)
 
 	// Subtests stay serial: ImportInvoiceFromFile goes through the SEI
 	// generator registry, whose single shared fa-3_1.0 generator mutates
@@ -602,7 +603,7 @@ func TestImportInvoiceFromFile(t *testing.T) {
 		db, meta, data := newTestInvoiceDB(t)
 
 		// seed an existing invoice with the same ref no, issued last month
-		previousMonth := time.Now().AddDate(0, -1, 0)
+		previousMonth := utils.TimeAtPreviousMonth(time.Now())
 		_, created, err := meta.AddIssuedInvoice(
 			context.Background(),
 			InvoiceMetadata{

@@ -9,6 +9,7 @@ import (
 
 	"ksef/internal/client/v2/session/status"
 	sessionTypes "ksef/internal/client/v2/session/types"
+	"ksef/internal/utils"
 )
 
 func newUnsyncedTestInvoiceDB(
@@ -52,7 +53,7 @@ func TestInvoiceDBGetUnsyncedIssuedInvoices(t *testing.T) {
 			t,
 			meta,
 			"FV/previous",
-			now.AddDate(0, -1, 0),
+			utils.TimeAtPreviousMonth(now),
 			"checksum-previous",
 		)
 		// three months back is outside the current+previous window
@@ -60,7 +61,7 @@ func TestInvoiceDBGetUnsyncedIssuedInvoices(t *testing.T) {
 			t,
 			meta,
 			"FV/old",
-			now.AddDate(0, -3, 0),
+			utils.TimeMonthsAgo(now, 3),
 			"checksum-old",
 		)
 
@@ -81,7 +82,7 @@ func TestInvoiceDBGetUnsyncedIssuedInvoices(t *testing.T) {
 			t,
 			meta,
 			"FV/previous",
-			now.AddDate(0, -1, 0),
+			utils.TimeAtPreviousMonth(now),
 			"checksum-previous",
 		)
 
@@ -111,7 +112,7 @@ func TestInvoiceDBGetUnsyncedIssuedInvoices(t *testing.T) {
 			t,
 			meta,
 			"FV/previous",
-			time.Now().AddDate(0, -1, 0),
+			utils.TimeAtPreviousMonth(time.Now()),
 			"checksum-previous",
 		)
 
@@ -139,7 +140,7 @@ func TestInvoiceDBGetUnsyncedIssuedInvoices(t *testing.T) {
 			t,
 			meta,
 			"FV/previous",
-			time.Now().AddDate(0, -1, 0),
+			utils.TimeAtPreviousMonth(time.Now()),
 			"checksum-previous",
 		)
 
@@ -177,7 +178,7 @@ func TestInvoiceDBGetUnsyncedIssuedInvoices(t *testing.T) {
 			t,
 			meta,
 			"FV/previous",
-			time.Now().AddDate(0, -1, 0),
+			utils.TimeAtPreviousMonth(time.Now()),
 			"checksum-previous",
 		)
 

@@ -13,6 +13,7 @@ import (
 	"ksef/internal/client/v2/session/status"
 	sessionTypes "ksef/internal/client/v2/session/types"
 	"ksef/internal/client/v2/upo"
+	"ksef/internal/utils"
 )
 
 func TestSessionsMissingFile(t *testing.T) {
@@ -75,7 +76,7 @@ func TestUpdateSessionStatusEnrichesExistingSessionAcrossMonths(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "data")
 	storage := fs.NewFSUploadSessionStorage(root)
 	now := time.Now()
-	previous := now.AddDate(0, -1, 0)
+	previous := utils.TimeAtPreviousMonth(now)
 
 	// the upload happened last month: the session is filed under the
 	// month of its timestamp
@@ -232,7 +233,7 @@ func TestDelete(t *testing.T) {
 func TestFetchPendingInvoices(t *testing.T) {
 	storage := fs.NewFSUploadSessionStorage(filepath.Join(t.TempDir(), "data"))
 	now := time.Now()
-	previous := now.AddDate(0, -1, 0)
+	previous := utils.TimeAtPreviousMonth(now)
 
 	// a pending session from last month carries checksum-pending
 	require.NoError(t, storage.InitializeSession(context.Background(), uploadResult("session-1", previous, "checksum-pending")))

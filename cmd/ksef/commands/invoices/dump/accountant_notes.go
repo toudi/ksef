@@ -3,12 +3,13 @@ package dump
 import (
 	"bytes"
 	"fmt"
-	"ksef/internal/logging"
-	"ksef/internal/utils"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"time"
+
+	"ksef/internal/logging"
+	"ksef/internal/utils"
 )
 
 // AnnotationsFile is the YAML structure written for the typst accountant-notes template.
@@ -39,7 +40,7 @@ func renderAccountantNotes(invoiceAnnotations []InvoiceAnnotations, outputPath s
 	// Build the YAML data structure
 	yamlData := AnnotationsFile{
 		Metadata: AnnotationsMetadata{
-			ReportDate: time.Now().Local().Format("2006-01-02"),
+			ReportDate: time.Now().Local().Format(time.DateOnly),
 			Generator:  dumpAnnotationCfg.Generator,
 		},
 	}

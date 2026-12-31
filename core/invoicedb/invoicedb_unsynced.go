@@ -3,6 +3,8 @@ package invoicedb
 import (
 	"context"
 	"time"
+
+	"ksef/internal/utils"
 )
 
 // GetUnsyncedIssuedInvoices returns the issued invoices from the current and
@@ -13,7 +15,7 @@ import (
 // day problem: invoices issued on the 31st but uploaded on the 1st).
 func (i *InvoiceDB) GetUnsyncedIssuedInvoices(ctx context.Context) ([]*StoredInvoice, error) {
 	now := time.Now()
-	previous := now.AddDate(0, -1, 0)
+	previous := utils.TimeAtPreviousMonth(now)
 	// current + previous month: catches invoices issued on the 31st but uploaded on the 1st.
 	months := []YearMonth{
 		{Year: previous.Year(), Month: int(previous.Month())},
